@@ -319,7 +319,10 @@ class Arizona(State):
             "extras": {
                 "session_id": 131,
             },
-            "active": False,
+            # ETL-38 (upstream #6099): Arizona posts 2027 pre-filed bills
+            # before January. The 57th stays active here, unlike upstream,
+            # so its late actions keep arriving.
+            "active": True,
         },
     ]
     ignored_scraped_sessions = [
