@@ -1,15 +1,13 @@
 import re
 import pytz
 import logging
-import time
 from collections import defaultdict
 from dataclasses import dataclass
 import dateutil.parser
 import lxml.html
 from openstates.scrape import Scraper, Bill, VoteEvent
 from .common import get_session_slug
-from spatula import HtmlListPage, HtmlPage, CSS, XPath, SelectorError, SkipItem
-from scrapelib import HTTPError
+from spatula import HtmlListPage, HtmlPage, CSS, XPath, SelectorError
 
 TZ = pytz.timezone("PST8PDT")
 ACTION_CLASSIFIERS = (
@@ -82,6 +80,17 @@ def extract_bdr(title):
     if bdr_regex:
         bdr = bdr_regex.group(1)
     return bdr
+
+
+def add_bdr_relationship(bill, bdr, legislative_session):
+    """Add a BDR relationship without applying bill identifier normalization, which was adding a space"""
+    bill.related_bills.append(
+        {
+            "identifier": bdr,
+            "legislative_session": legislative_session,
+            "relation_type": "replaces",
+        }
+    )
 
 
 def shorten_bill_title(title):
@@ -183,7 +192,6 @@ class BillList(Utf8HtmlMixin, HtmlListPage):
         return (
             f"https://www.leg.state.nv.us/App/NELIS/REL/{slug}/"
             "HomeBill/BillsTab?selectedTab=List&Filters.PageSize=2147483647"
-            f"&_={time.time()}"
         )
 
     def process_item(self, item):
@@ -220,14 +228,12 @@ class BillTabDetail(Utf8HtmlMixin, HtmlPage):
         url = (
             f"https://www.leg.state.nv.us/App/NELIS/REL/{slug}/Bill/"
             f"FillSelectedBillTab?selectedTab=Overview&billKey={bill_key}"
-            f"&_={time.time()}"
         )
         return url
 
     def process_error_response(self, exception: Exception) -> None:
         message = f"Encountered error fetching Bill Overview for {self.input.identifier}, skipping {self.input.source_url}"
         self.logger.warning(message)
-        raise SkipItem(message)
 
     def get_column_div(self, name):
         # lots of places where we have a <div class='col-md-2 font-weight-bold'>
@@ -317,21 +323,16 @@ class BillTabDetail(Utf8HtmlMixin, HtmlPage):
         if not action_type:
             action_type = None
         else:
-            action_type = list(set(action_type))
+            action_type = sorted(set(action_type))
 
-        related_entities = []
-        if "Committee on" in action:
-            committees = re.findall(r"Committee on ([a-zA-Z, ]*)\.", action)
-            for committee in committees:
-                related_entities.append({"type": "committee", "name": committee})
-
-        bill.add_action(
+        act = bill.add_action(
             description=action,
             date=date,
             chamber=actor,
             classification=action_type,
-            related_entities=related_entities,
         )
+        for committee in re.findall(r"Committee on ([a-zA-Z, ]*)\.", action):
+            act.add_related_entity(committee, "organization")
 
     def process_page(self):
         chamber = "upper" if self.input.identifier.startswith("S") else "lower"
@@ -387,7 +388,9 @@ class BillTabDetail(Utf8HtmlMixin, HtmlPage):
 
         bdr = extract_bdr(short_title)
         if bdr:
+            bdr = f"BDR {bdr}"
             bill.extras["BDR"] = bdr
+            add_bdr_relationship(bill, bdr, self.input.session)
 
         text_url = self.source.url.replace("Overview", "Text")
         yield BillTabText(bill, source=text_url)
@@ -410,16 +413,14 @@ class BillTabText(Utf8HtmlMixin, HtmlPage):
             title = row.text_content()
             link = row.get("href")
             bill.add_version_link(
-                title, link, media_type="application/pdf", on_duplicate="ignore"
+                title,
+                link,
+                classification="amendment" if "/Amendments/" in link else "",
+                media_type="application/pdf",
+                on_duplicate="ignore",
             )
         ex_url = self.source.url.replace("Text", "Exhibits")
-
-        try:
-            return ExhibitTabText(bill, source=ex_url)
-        except HTTPError:
-            self.warning(f"Failure on exhibit url {ex_url}")
-            am_url = self.source.url.replace("Text", "Amendments")
-            return AmendmentTabText(bill, source=am_url)
+        return ExhibitTabText(bill, source=ex_url)
 
 
 class ExhibitTabText(Utf8HtmlMixin, HtmlPage):
@@ -431,7 +432,6 @@ class ExhibitTabText(Utf8HtmlMixin, HtmlPage):
     def process_error_response(self, exception: Exception) -> None:
         message = f"Encountered error fetching Exhibits tab, skipping {self.source}"
         self.logger.warning(message)
-        raise SkipItem(message)
 
     def process_page(self):
         bill = self.input
@@ -441,26 +441,7 @@ class ExhibitTabText(Utf8HtmlMixin, HtmlPage):
             bill.add_document_link(
                 title, link, media_type="application/pdf", on_duplicate="ignore"
             )
-        am_url = self.source.url.replace("Text", "Amendments")
-        return AmendmentTabText(bill, source=am_url)
-
-
-class AmendmentTabText(Utf8HtmlMixin, HtmlPage):
-    example_source = (
-        "https://www.leg.state.nv.us/App/NELIS/REL/82nd2023/Bill/"
-        "FillSelectedBillTab?selectedTab=Amendments&billKey=10039"
-    )
-
-    def process_page(self):
-        bill = self.input
-        for row in CSS("col-11 col-md").match(self.root, min_items=0):
-            title = row.text_content()
-            link = row.get("href")
-            bill.add_version_link(
-                title, link, media_type="application/pdf", on_duplicate="ignore"
-            )
-
-        fn_url = self.source.url.replace("Text", "FiscalNotes")
+        fn_url = self.source.url.replace("Exhibits", "FiscalNotes")
         return FiscalTabText(bill, source=fn_url)
 
 
@@ -473,8 +454,7 @@ class FiscalTabText(Utf8HtmlMixin, HtmlPage):
     def process_page(self):
         bill = self.input
         for row in CSS("ul.list-unstyled li a").match(self.root, min_items=0):
-            title = row.text_content()
-            title = f"Fiscal Note: {title}"
+            title = f"Fiscal Note: {row.text_content().strip()}"
             link = row.get("href")
             bill.add_document_link(
                 title, link, media_type="application/pdf", on_duplicate="ignore"
@@ -518,6 +498,7 @@ class VoteList(Utf8HtmlMixin, HtmlPage):
             re.U | re.I,
         )
         date_re = re.compile(r"Date\s+(?P<date>.*)", re.U | re.I)
+        passed_re = re.compile(r"Passed\s+(?P<passed>Yes|No)\b", re.U | re.I)
         index = 0
 
         date_motion_counts = {}
@@ -532,6 +513,7 @@ class VoteList(Utf8HtmlMixin, HtmlPage):
 
             vote_options = {}
             start_date = None
+            passed = None
 
             for child_row in CSS("ul li", min_items=0).match(row):
                 content = child_row.text_content().strip()
@@ -546,6 +528,13 @@ class VoteList(Utf8HtmlMixin, HtmlPage):
                     start_date = date_match.groupdict()["date"]
                     start_date = parse_date(start_date)
 
+                passed_match = re.match(passed_re, content)
+                if passed_match:
+                    passed = passed_match.group("passed").lower() == "yes"
+
+            if passed is None:
+                passed = vote_options["yea"] > vote_options["nay"]
+
             # sometimes two votes with the same motion happen on the same day
             # hence we need to make motion text unique otherwise import fails
             date_motion = f"{start_date.date()}{summary}"
@@ -559,7 +548,7 @@ class VoteList(Utf8HtmlMixin, HtmlPage):
             vote = VoteEvent(
                 chamber=chamber,
                 motion_text=summary,
-                result="pass" if vote_options["yea"] > vote_options["nay"] else "fail",
+                result="pass" if passed else "fail",
                 classification="passage",
                 start_date=start_date,
                 bill=bill,
@@ -597,8 +586,94 @@ class VoteMembers(Utf8HtmlMixin, HtmlPage):
 
 
 class NVBillScraper(Scraper):
-    def scrape(self, session=None):
+    def scrape_bdrs(self, session, session_slug):
+        list_url = f"https://www.leg.state.nv.us/App/NELIS/REL/{session_slug}/Bdrs/List"
+        data_url = (
+            f"https://www.leg.state.nv.us/App/NELIS/REL/{session_slug}/"
+            "HomeBdr/SearchBdrs"
+        )
+        response = self.get(
+            data_url,
+            params={"searchText": "", "orderByNumber": "true", "returnAll": "true"},
+        )
+        root = lxml.html.fromstring(response.content, parser=UTF8_PARSER)
+
+        rows = root.xpath(
+            '//div[contains(concat(" ", normalize-space(@class), " "), '
+            '" bdr-container ")]/div[contains(concat(" ", '
+            'normalize-space(@class), " "), " row ")]'
+        )
+        for row in rows:
+            columns = row.xpath("./div")
+            number_column, detail_column, date_column = (
+                columns[0],
+                columns[1],
+                columns[-1],
+            )
+
+            # Once a BDR has an introduced bill, the regular bill scraper has
+            # richer data and should be the only source for that item.
+            linked_bill = number_column.xpath(".//a//text()[normalize-space()]")
+            if linked_bill:
+                continue
+
+            bdr_number = " ".join(
+                number_column.xpath("./text()[normalize-space()]")[0].split()
+            )
+            bdr_number = f"BDR {bdr_number}"
+            sponsor_node = detail_column.xpath(
+                './/span[contains(concat(" ", normalize-space(@class), " "), '
+                '" font-weight-bold ")]'
+            )[0]
+            sponsor = " ".join(sponsor_node.text_content().split())
+            title = " ".join(
+                detail_column.xpath(
+                    "./br[1]/following-sibling::text()[normalize-space()]"
+                )[0].split()
+            )
+            filed_date = " ".join(
+                date_column.xpath("./text()[normalize-space()]")[0].split()
+            )
+
+            bill = Bill(
+                identifier=bdr_number,
+                legislative_session=session,
+                title=title,
+                chamber="legislature",
+                classification="proposed bill",
+            )
+            bill.add_source(list_url)
+            bill.add_action(
+                description="Filed",
+                date=parse_date(filed_date).date(),
+                chamber="legislature",
+                classification="filing",
+            )
+
+            if sponsor.lower().startswith("assemblymember "):
+                sponsor = re.sub(r"^assemblymember\s+", "", sponsor, flags=re.I)
+                entity_type = "person"
+                chamber = "lower"
+            elif sponsor.lower().startswith("senator "):
+                sponsor = re.sub(r"^senator\s+", "", sponsor, flags=re.I)
+                entity_type = "person"
+                chamber = "upper"
+            else:
+                entity_type = "organization"
+                chamber = None
+            bill.add_sponsorship(
+                name=sponsor,
+                classification="sponsor",
+                entity_type=entity_type,
+                primary=True,
+                chamber=chamber,
+            )
+            yield bill
+
+    def scrape(self, session=None, prefiles=True):
         logging.getLogger("scrapelib").setLevel(logging.WARNING)
         session_slug = get_session_slug(self.jurisdiction, session)
         bill_list = BillList({"session": session, "session_slug": session_slug})
-        yield from bill_list.do_scrape()
+        if prefiles:
+            yield from self.scrape_bdrs(session, session_slug)
+        yield from bill_list.do_scrape(scraper=self)
