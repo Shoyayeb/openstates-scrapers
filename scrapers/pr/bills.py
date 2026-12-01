@@ -35,7 +35,53 @@ _classifiers = (
         "committee-passage-unfavorable",
     ),
     ("Ley N", "executive", "executive-signature"),
+    # LawSignals ETL-40: "Aprobada por Cámara por unanimidad", "Aprobado por el
+    # Senado conforme a la Regla 33" and the like are a chamber passing the
+    # measure, and matched nothing above.
+    ("Aprobad[oa] por (la )?Cámara", "lower", "passage"),
+    ("Aprobad[oa] por (el )?Senado", "upper", "passage"),
 )
+
+# LawSignals ETL-40. "1er Informe Comisión rendido con enmiendas", "2do Informe
+# Conjunto Comisiones rendido sin enmiendas", "3er ..." are the committee
+# reporting the measure. They were only amendment-amendment (3er: nothing), so
+# no PR committee passage was ever counted. Partial, final, conference and
+# confirmation reports are not this.
+_COMMITTEE_REPORT = re.compile(
+    r"^\d+\s*(er|do|ro|to|vo|mo|no)\s+Informe\s+(Comisi[oó]n|Conjunto\s+Comisiones)"
+    r"\s+rendido\s+(con|sin)\s+enmiendas",
+    re.IGNORECASE,
+)
+_NOT_RECOMMENDED = re.compile(r"no\s+recomienda\s+aprobaci", re.IGNORECASE)
+# R + chamber (RS, RC) is a simple resolution, mostly an investigation, whose
+# report is findings rather than movement. RCS/RCC (joint) and RKS/RKC
+# (concurrent) are measures and are kept.
+_SIMPLE_RESOLUTION = re.compile(r"^R[SC]\s*\d")
+
+
+def mark_committee_reports(bill_id, actions):
+    """Add committee-passage to each committee report that moves the measure.
+
+    Skipped for simple resolutions and on any day the committee also recorded
+    "Comisión no recomienda aprobación de la medida". Returns how many actions
+    were marked.
+    """
+    if _SIMPLE_RESOLUTION.match(bill_id):
+        return 0
+
+    def day(act):
+        d = act["date"]
+        return d.strftime("%Y-%m-%d") if hasattr(d, "strftime") else str(d)[:10]
+
+    rejected = {day(a) for a in actions if _NOT_RECOMMENDED.search(a["description"])}
+    marked = 0
+    for act in actions:
+        if not _COMMITTEE_REPORT.match(act["description"]) or day(act) in rejected:
+            continue
+        if "committee-passage" not in act["classification"]:
+            act["classification"].append("committee-passage")
+            marked += 1
+    return marked
 
 # Reports we're not currently using that might come in handy:
 # all bill ranges https://sutra.oslpr.org/osl/esutra/VerSQLReportingPRM.aspx?rpt=SUTRA-015
@@ -360,6 +406,8 @@ class PRBillScraper(Scraper):
             #         self.seen_votes.add(url)
             # else:
             self.parse_version(bill, row)
+
+        mark_committee_reports(bill.identifier, bill.actions)
 
     def scrape_bill(self, chamber, session, url):
         headers = {

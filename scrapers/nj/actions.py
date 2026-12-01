@@ -7,7 +7,18 @@ from utils.actions import Rule, BaseCategorizer
 _categorizer_rules = (
     Rule(r"Introduced", "introduction"),
     Rule(r"2nd Reading", "reading-2"),
-    Rule(r"Reported out of (Senate|Assembly) Committee", "committee-passage"),
+    # LawSignals ETL-40: every committee report. NJ writes it "Reported out of"
+    # and "Reported from", "Committee", "Comm." and "Asm. Comm.", plain, with
+    # Amendments or as a Substitute, and "Reported as an Assembly Committee
+    # Substitute". Only "Reported out of ... Committee" matched before, so
+    # "Reported from Senate Committee, 2nd Reading" was reading-2 alone.
+    # Anchored, because the case-insensitive match also read "Not reported
+    # out of Assembly Committee" as a committee passage.
+    Rule(
+        r"^Reported (out of|from) (the )?(Senate|Assembly|Sen\.|Asm\.) Comm(ittee|\.)",
+        "committee-passage",
+    ),
+    Rule(r"^Reported as an? (Senate|Assembly) Committee Substitute", "committee-passage"),
     Rule(r"Assembly Floor Amendment Passed", "amendment-passage"),
     Rule(r"Senate Amendment", "amendment-passage"),
     Rule(r"Passed( by the)? (Senate|Assembly)", "passage"),

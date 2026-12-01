@@ -73,6 +73,15 @@ _categorizer_rules = (
     Rule(["referred to (?P<committees>.+)"], ["referral-committee"]),
     Rule(["Amended by"], ["amendment-passage"]),
     Rule(["Committee recommended ought to pass"], ["committee-passage-favorable"]),
+    # LawSignals ETL-40: a committee (usually Ways and Means or Rules) sending
+    # the matter to the floor, "Committee reported that the matter be placed in
+    # the Orders of the Day for the next sitting" (also "Ordersof"), and a
+    # resolution reported "ought to be adopted". Both matched nothing.
+    Rule(
+        ["^Committee reported that the matter be placed in the Orders of the Day"],
+        ["committee-passage"],
+    ),
+    Rule(["^Committee reported ought to be adopted"], ["committee-passage-favorable"]),
     Rule(
         ["Amendment #\\S+ \\((?P<legislator>.+?)\\) bundle NO rejected"],
         ["amendment-failure"],

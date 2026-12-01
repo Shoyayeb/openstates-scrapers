@@ -13,6 +13,10 @@ bill_action_rules = (
     Rule("Second Reading", "reading-2"),
     Rule("2nd Reading", "reading-2"),
     Rule("Final Reading|Third Reading|3rd Reading", "reading-3"),
+    # LawSignals ETL-40: "Final Reading" (", CC" is the consent calendar) is
+    # the Council's passing vote. It was only reading-3, so no DC bill ever
+    # read as passed. A failed one is not passage.
+    Rule(r"^Final Reading(?!.*fail)", "passage"),
     Rule("Third Reading", "reading-3"),
     Rule("3rd Reading", "reading-3"),
     Rule("Referred to", "referral-committee"),

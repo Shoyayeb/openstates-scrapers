@@ -59,13 +59,14 @@ class NJBillScraper(Scraper, MDBMixin):
         ),
         "R/A 2RAC": ("Received in the Assembly, 2nd Reading on Concurrence", None),
         "R/S 2RSC": ("Received in the Senate, 2nd Reading on Concurrence", None),
+        # LawSignals ETL-40: a committee substitute is a committee report.
         "REP/ACS 2RA": (
             "Reported from Assembly Committee as a Substitute, 2nd Reading",
-            None,
+            "committee-passage",
         ),
         "REP/SCS 2RS": (
             "Reported from Senate Committee as a Substitute, 2nd Reading",
-            None,
+            "committee-passage",
         ),
         "AA 2RA": ("Assembly Floor Amendment Passed", "amendment-passage"),
         "SA 2RS": ("Senate Amendment", "amendment-passage"),

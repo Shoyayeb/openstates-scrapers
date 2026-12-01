@@ -8,6 +8,10 @@ _categorizer_rules = (
     ),
     Rule(r"Offered", "introduction"),
     Rule(r"Refer to Committee", "referral-committee"),
+    # LawSignals ETL-40: "Reported", "Reported - Substitute", "Reported -
+    # Amended", "Reported - Re-referred to X" are a committee reporting the
+    # bill, and matched nothing.
+    Rule(r"^Reported(\s*-|$)", "committee-passage"),
     Rule(r"Referred to committee", "referral-committee"),
     Rule(r"Concurred in (Senate|House) amendments", "amendment-passage"),
     Rule(r"Refused to concur in (Senate|House) amendments", "amendment-failure"),

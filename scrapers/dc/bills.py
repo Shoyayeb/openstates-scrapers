@@ -1,6 +1,7 @@
 import datetime
 import pytz
 import os
+import re
 import requests
 from requests.packages.urllib3.exceptions import InsecureRequestWarning
 
@@ -10,6 +11,35 @@ from .actions import Bill_Categorizer, Vote_Categorizer
 from utils.media import get_media_type
 
 requests.packages.urllib3.disable_warnings(InsecureRequestWarning)
+
+_MARKUP = re.compile(r"^Committee Mark-?up", re.IGNORECASE)
+
+
+def mark_reported_markups(actions, committee_markups):
+    """Add committee-passage to each markup the committee actually reported.
+
+    LawSignals ETL-40. LIMS history lists "Committee Mark-up of B26-N by the X
+    Committee" both for a markup that reported the bill and for one that was
+    postponed, so the history text alone cannot tell them apart and no rule on
+    it is right. The LegislationDetails ``committeeMarkup`` entry can: a
+    reported markup carries a ``committeePrint`` on its ``committeeActionDate``
+    and a postponed one carries none. Returns how many actions were marked.
+    """
+    printed = {
+        (m.get("committeeActionDate") or "")[:10]
+        for m in committee_markups or []
+        if m.get("committeePrint") and m.get("committeeActionDate")
+    }
+    marked = 0
+    for act in actions:
+        if not _MARKUP.match(act["description"]):
+            continue
+        date = act["date"]
+        day = date.strftime("%Y-%m-%d") if hasattr(date, "strftime") else str(date)[:10]
+        if day in printed and "committee-passage" not in act["classification"]:
+            act["classification"].append("committee-passage")
+            marked += 1
+    return marked
 
 
 class DCBillScraper(Scraper):
@@ -189,6 +219,9 @@ class DCBillScraper(Scraper):
                                 media_type="application/pdf",
                                 on_duplicate="ignore",
                             )
+                    mark_reported_markups(
+                        bill.actions, leg_details["committeeMarkup"]
+                    )
 
                     # Actions and Votes
                     if leg_details["actions"]:
