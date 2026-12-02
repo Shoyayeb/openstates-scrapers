@@ -259,7 +259,18 @@ def db_create():
     os.chdir("..")
 
 
-def get_contents():
+def parse_size(text):
+    """The listing's size column ("1.1G", "450K", "302") as bytes, or None."""
+    m = re.match(r"^\s*([\d.]+)\s*([KMGT]?)\s*$", text or "", re.IGNORECASE)
+    if not m:
+        return None
+    power = " KMGT".index(m.group(2).upper() or " ")
+    return int(float(m.group(1)) * 1024**power)
+
+
+def get_contents(sizes=None):
+    """{filename: date} from the download listing. If *sizes* is a dict it is
+    filled with {filename: bytes} from the size column."""
     resp = {}
     html = requests.get(BASE_URL, verify=False).text
     doc = lxml.html.fromstring(html)
@@ -271,6 +282,8 @@ def get_contents():
             date = datetime.strptime(date, "%Y-%m-%d %H:%M")
             filename = row.xpath("string(td[2]/a[1]/@href)")
             resp[filename] = date
+            if sizes is not None:
+                sizes[filename] = parse_size(row.xpath("string(td[4])"))
     return resp
 
 
@@ -318,21 +331,45 @@ def get_zip(filename, max_attempts=3):
     return dirname
 
 
-def get_data(contents, year):
-    newest_file = "2000"
-    newest_file_date = datetime(2000, 1, 1)
+# LawSignals ETL-41. A full daily dump is about 1.1 GB. On 2026-12-01 the
+# legislature published pubinfo_daily_Tue.zip at 1.3 MB (04:20, not the usual
+# 21:23); as the newest daily it was loaded into a freshly dropped capublic,
+# which then held no bills, and the scrape ended "no objects returned". A
+# daily dump this small is a partial publication, never a database.
+MIN_DAILY_BYTES = 100 * 1024**2
+
+
+def choose_file(contents, sizes=None):
+    """The newest daily dump that is plausibly whole, else the newest full
+    session file (pubinfo_YYYY.zip)."""
+    sizes = sizes or {}
+    newest_file, newest_file_date = None, datetime(2000, 1, 1)
+    for filename, date in contents.items():
+        date_part = filename.replace("pubinfo_", "").replace(".zip", "")
+        if not date_part.startswith("daily") or date <= newest_file_date:
+            continue
+        size = sizes.get(filename)
+        if size is not None and size < MIN_DAILY_BYTES:
+            logging.warning(f"skipping {filename}: {size} bytes is a partial dump")
+            continue
+        newest_file, newest_file_date = filename, date
+    if newest_file:
+        return newest_file
+    sessions = [f for f in contents if re.match(r"^pubinfo_\d{4}\.zip$", f)]
+    if not sessions:
+        raise RuntimeError("no usable CA dump in the listing")
+    session_file = max(sessions)
+    logging.warning(f"no whole daily dump; loading the session file {session_file}")
+    return session_file
+
+
+def get_data(contents, year, sizes=None):
     files_to_get = []
 
     if year:
         files_to_get.append(f"pubinfo_{year}.zip")
     else:
-        # get file for latest date
-        for filename, date in contents.items():
-            date_part = filename.replace("pubinfo_", "").replace(".zip", "")
-            if date_part.startswith("daily") and date > newest_file_date:
-                newest_file = filename
-                newest_file_date = date
-        files_to_get.append(newest_file)
+        files_to_get.append(choose_file(contents, sizes))
 
     for file in files_to_get:
         dirname = get_zip(file)
@@ -345,7 +382,12 @@ if __name__ == "__main__":
     args = my_parser.parse_args()
     year = args.year
 
+    # Read the listing and choose the file BEFORE dropping capublic, so a
+    # listing with no usable dump leaves the last good load in place.
+    sizes = {}
+    contents = get_contents(sizes)
+    if not year:
+        choose_file(contents, sizes)
     db_drop()
     db_create()
-    contents = get_contents()
-    get_data(contents, year)
+    get_data(contents, year, sizes)

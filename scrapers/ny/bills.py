@@ -186,8 +186,6 @@ class NYBillScraper(Scraper):
         # 1000 is the current maximum returned record limit for all Open
         # Legislature API calls that use the parameter.
         limit = 1000
-        # Flag whether to retrieve full bill data.
-        full = True
         while True:
             # Updating the offset before the page matters here.
             offset = limit * page + 1
@@ -226,7 +224,6 @@ class NYBillScraper(Scraper):
                     session_year=start_year,
                     limit=limit,
                     offset=offset,
-                    full=full,
                 )
 
             if (
@@ -238,19 +235,20 @@ class NYBillScraper(Scraper):
                 bills = response["result"]["items"]
 
             for bill in bills:
-                if window:
-                    # https://legislation.nysenate.gov/api/3/bills/2017/S8570
-                    # unfortunately the updated bills since N api doesn't offer
-                    # the full bill info, so get them individually
-                    resp = self.api_client.get(
-                        "bill",
-                        session_year=bill["item"]["session"],
-                        bill_id=bill["item"]["printNo"],
-                        summary=False,
-                        detail=True,
-                    )
-                    bill = resp["result"]
-                yield bill
+                # https://legislation.nysenate.gov/api/3/bills/2017/S8570
+                # Neither endpoint returns the full bill, so get each one. The
+                # updates endpoint never did; the session listing stopped on
+                # about 2026-12-01 (it answers `full=True` with HTTP 400, and
+                # without it returns summaries). LawSignals ETL-41.
+                item = bill["item"] if window else bill
+                resp = self.api_client.get(
+                    "bill",
+                    session_year=item["session"],
+                    bill_id=item["printNo"],
+                    summary=False,
+                    detail=True,
+                )
+                yield resp["result"]
 
     def _scrape_bill(self, session, bill_data):
         details = self._parse_bill_details(bill_data)

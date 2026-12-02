@@ -93,8 +93,12 @@ class NewYork(State):
         listed_sessions = []
         api_key = os.environ["NEW_YORK_API_KEY"]
         for start_year in range(2007, end_year + 1, 2):
+            # LawSignals ETL-41: no `full=True`. Since about 2026-12-01 the
+            # Open Legislation API answers it with HTTP 400 ("Bill search and
+            # listing no longer return full bills"), every year read as empty,
+            # and the run ended with "no sessions from get_session_list()".
             response = requests.get(
-                f"https://legislation.nysenate.gov/api/3/bills/{start_year}?limit=1&offset=1&full=True&sort=&key={api_key}",
+                f"https://legislation.nysenate.gov/api/3/bills/{start_year}?limit=1&offset=1&sort=&key={api_key}",
                 timeout=60,
             )
             if response.status_code == 200:

@@ -51,7 +51,7 @@ class OpenLegislationAPIClient(object):
     root = "https://legislation.nysenate.gov/api/3/"
     resources = dict(
         bills=(
-            "bills/{session_year}?limit={limit}&offset={offset}&full={full}"
+            "bills/{session_year}?limit={limit}&offset={offset}"
             "&sort={sort_order}"
         ),
         bill=("bills/{session_year}/{bill_id}?summary={summary}&detail=" "{detail}"),
