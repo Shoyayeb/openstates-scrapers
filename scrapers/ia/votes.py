@@ -10,6 +10,9 @@ from openstates.exceptions import EmptyScrape
 
 # https://www.legis.iowa.gov/legislation/findLegislation/allbills?ga=91
 SITE_IDS = {
+    # LawSignals ETL-42: 2027-2028 (General Assembly 92), active since the
+    # 2027 prefiles; without it every IA run ended in KeyError here.
+    "2027-2028": "92",
     "2025-2026": "91",
     "2023-2024": "90",
     "2021-2022": "89",
@@ -40,6 +43,25 @@ class IAVoteScraper(Scraper):
                     yield event
         if event_count < 1:
             raise EmptyScrape
+
+    def before_session(self, session, date):
+        """LawSignals ETL-42: while a General Assembly is only prefiling, the
+        journals page asked for it serves the previous GA's journals (as the
+        All Bills page does, upstream #6119), and their votes would be filed
+        under the new session: 1,490 GA 91 votes as 2027-2028 on 2026-12-02.
+        A journal dated before the session starts is never the session's."""
+        start = next(
+            (
+                s.get("start_date")
+                for s in self.jurisdiction.legislative_sessions
+                if s["identifier"] == session
+            ),
+            None,
+        )
+        if start and date.date().isoformat() < start:
+            self.logger.info(f"journal of {date.date()} predates {session}, skipping")
+            return True
+        return False
 
     def scrape_chamber(self, chamber, session):
         # Each PDF index page contains just one year, not a whole session
@@ -73,6 +95,8 @@ class IAVoteScraper(Scraper):
                     date = datetime.combine(
                         date, time(tzinfo=timezone(timedelta(hours=-5)))
                     )
+                    if self.before_session(session, date):
+                        continue
                     yield self.scrape_journal(url, chamber, session, date)
                 except ValueError:
                     journal_format = "%m-%d-%Y.pdf"
