@@ -5,6 +5,7 @@ import re
 from openstates.scrape import Scraper
 from openstates.scrape import Event
 from utils import LXMLMixin
+from .https import HttpsOnlyMixin
 
 # LawSignals ETL-41: https. Since about 2026-11-28 www.wvlegislature.gov
 # answers on 443 only; port 80 times out, and the run ended in the events
@@ -12,7 +13,7 @@ from utils import LXMLMixin
 INTERIMS_URL = "https://www.wvlegislature.gov/committees/Interims/interims.cfm"
 
 
-class WVEventScraper(Scraper, LXMLMixin):
+class WVEventScraper(HttpsOnlyMixin, Scraper, LXMLMixin):
     verify = False
     _tz = pytz.timezone("US/Eastern")
     # Matches a time of day such as "1:00 PM", "9 AM" or "10:30a.m."

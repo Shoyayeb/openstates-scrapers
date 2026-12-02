@@ -11,6 +11,7 @@ from openstates.scrape import Scraper, Bill, VoteEvent
 import scrapelib
 
 from .actions import Categorizer
+from .https import HttpsOnlyMixin
 
 
 class _Url(object):
@@ -32,7 +33,7 @@ class _Url(object):
         return hash(self.parts)
 
 
-class WVBillScraper(Scraper):
+class WVBillScraper(HttpsOnlyMixin, Scraper):
     categorizer = Categorizer()
     bill_types = {
         "B": "bill",
