@@ -70,6 +70,18 @@ class DistrictOfColumbia(State):
             "end_date": "2026-12-31",
             "active": True,
         },
+        # LawSignals ETL-40: LIMS CouncilPeriods lists 27 since about
+        # 2026-12-01, and an unlisted session ends the run at the session
+        # check, so every DC scrape fell back to the API. Inactive until the
+        # Period opens on 2 January 2027 and bills exist.
+        {
+            "_scraped_name": "27",
+            "identifier": "27",
+            "name": "27th Council Period (2027-2028)",
+            "start_date": "2027-01-02",
+            "end_date": "2028-12-31",
+            "active": False,
+        },
     ]
     ignored_scraped_sessions = [
         "18",
