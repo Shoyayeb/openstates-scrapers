@@ -6,6 +6,10 @@ rules = (
     Rule("^referred to", "referral-committee"),
     Rule("^read first time", "reading-1"),
     Rule("^(sent to governor)", "executive-receipt"),
+    # LawSignals ETL-43: Iowa records the send as "Reported correctly enrolled,
+    # signed by Speaker and President, and sent to Governor." (377 since 2025,
+    # none classified), never as a line of its own.
+    Rule("enrolled.*sent to governor", "executive-receipt"),
     Rule("^(reported signed by governor)", "executive-signature"),
     Rule("^(signed by governor)", "executive-signature"),
     Rule("^(vetoed by governor)", "executive-veto"),

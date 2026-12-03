@@ -270,6 +270,10 @@ def group(lst, n):
 
 def _categorize_action(action):
     related_orgs = []
+    # LawSignals ETL-43: the bill status page now puts "\r\n" before each action
+    # ("\r\nDo Pass / Short Debate ..."), so every rule anchored with ^ missed:
+    # no IL "Do Pass" carried committee-passage after September 2025 (1,123).
+    action = action.strip()
 
     for pattern, atype in _action_classifiers:
 

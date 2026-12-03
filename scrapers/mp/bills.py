@@ -136,9 +136,15 @@ class MPBillScraper(Scraper):
 
         bill = self.do_action(bill, page, "Date Introduced", chamber, "introduction")
         bill = self.do_action(bill, page, "House First Reading", "lower", "reading-1")
-        bill = self.do_action(bill, page, "House Final Reading", "lower", "reading-2")
+        # LawSignals ETL-43: Final Reading is the passage vote (the CNMI has two
+        # readings), and with reading-2 alone no MP bill ever read as passed.
+        bill = self.do_action(
+            bill, page, "House Final Reading", "lower", ["reading-2", "passage"]
+        )
         bill = self.do_action(bill, page, "Senate First Reading", "upper", "reading-1")
-        bill = self.do_action(bill, page, "Senate Final Reading", "upper", "reading-2")
+        bill = self.do_action(
+            bill, page, "Senate Final Reading", "upper", ["reading-2", "passage"]
+        )
 
         last_action = self.get_cell_text(page, "Last Action").strip()
         last_updated = self.get_cell_text(page, "Last Updated")

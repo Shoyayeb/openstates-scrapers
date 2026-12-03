@@ -16,7 +16,9 @@ _classifiers = (
     ("Aprobado por el Senado en Votación", "upper", "passage"),
     ("Aparece en Primera Lectura del", "upper", "reading-1"),
     ("Aparece en Primera Lectura de la", "lower", "reading-1"),
-    ("Enviado al Gobernador", "executive", "executive-receipt"),
+    # LawSignals ETL-43: the governor is "la Gobernadora" since 2025, and 782
+    # "Enviado a la Gobernadora" actions matched nothing.
+    ("Enviado a(l| la) Gobernador(a)?", "executive", "executive-receipt"),
     ("Veto", "executive", "executive-veto"),
     ("Veto de Bolsillo", "executive", "executive-veto"),
     # commissions give a report but sometimes they dont do any amendments and
@@ -35,6 +37,19 @@ _classifiers = (
         "committee-passage-unfavorable",
     ),
     ("Ley N", "executive", "executive-signature"),
+    # LawSignals ETL-43: the law number is written "Ley 214-2026" and a joint
+    # resolution's "Res. Conj. 12-2026"; 424 laws and 145 joint resolutions in
+    # 2025-2028 matched nothing, so no PR enactment was ever counted.
+    (r"Ley \d+-\d{4}", "executive", "executive-signature"),
+    (r"Res\. Conj\. +\d+-\d{4}", "executive", "executive-signature"),
+    # The conference version passing each chamber, and defeats (PC 111 was
+    # "Derrotada por el Senado en Votación Final" after its amendments were
+    # "Aprobado con enmiendas", which is the amendment step, not passage).
+    ("Cámara aprueba informe de Comisión de Conferencia", "lower", "passage"),
+    ("Senado aprueba informe de Comisión de Conferencia", "upper", "passage"),
+    ("Derrotad[oa] por (la )?Cámara", "lower", "failure"),
+    ("Derrotad[oa] por (el )?Senado", "upper", "failure"),
+    ("Derrotad[oa]", "", "failure"),
     # LawSignals ETL-40: "Aprobada por Cámara por unanimidad", "Aprobado por el
     # Senado conforme a la Regla 33" and the like are a chamber passing the
     # measure, and matched nothing above.
@@ -46,9 +61,10 @@ _classifiers = (
 # Conjunto Comisiones rendido sin enmiendas", "3er ..." are the committee
 # reporting the measure. They were only amendment-amendment (3er: nothing), so
 # no PR committee passage was ever counted. Partial, final, conference and
-# confirmation reports are not this.
+# confirmation reports are not this. ETL-43: the ordinal suffix is sometimes
+# missing ("1 Informe Comisión rendido con enmiendas", PC 1334).
 _COMMITTEE_REPORT = re.compile(
-    r"^\d+\s*(er|do|ro|to|vo|mo|no)\s+Informe\s+(Comisi[oó]n|Conjunto\s+Comisiones)"
+    r"^\d+\s*(er|do|ro|to|vo|mo|no)?\s+Informe\s+(Comisi[oó]n|Conjunto\s+Comisiones)"
     r"\s+rendido\s+(con|sin)\s+enmiendas",
     re.IGNORECASE,
 )

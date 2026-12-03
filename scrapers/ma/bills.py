@@ -445,6 +445,12 @@ class MABillScraper(Scraper):
                     # XXX: also disabled, see above note
                     # yield cached_vote
 
+            # LawSignals ETL-43: categorize the stripped text that is stored.
+            # The raw cell can start with whitespace, so the ^-anchored rules
+            # (ETL-40's "^Committee reported that the matter be placed ...")
+            # missed: 50 of 77 such actions since September stayed unclassified
+            # through re-scrapes.
+            action_name = action_name.strip()
             attrs = self.categorizer.categorize(action_name)
             action = bill.add_action(
                 action_name.strip(),

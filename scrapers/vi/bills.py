@@ -4,6 +4,9 @@ from datetime import datetime
 import lxml.html
 from openstates.scrape import Bill, Scraper
 
+_REPORTED_OUT = re.compile(r"\bREPORTED\s+OUT\b", re.IGNORECASE)
+_NOT_REPORTED = re.compile(r"\bNOT\s+REPORTED\b", re.IGNORECASE)
+
 
 class VIBillScraper(Scraper):
     """
@@ -219,6 +222,18 @@ class VIBillScraper(Scraper):
                             action_name = mapped_name
                         classification = cls
                         break
+
+                # LawSignals ETL-43: a committee sending the bill to the floor is
+                # recorded under the committee's status ("Rules") with the
+                # outcome in the description: "REPORTED OUT TO THE FLOOR",
+                # "AMENDED AND REPORTED OUT ...", once "AMENDED ABD REPORTED OUT".
+                if (
+                    not classification
+                    and description
+                    and _REPORTED_OUT.search(description)
+                    and not _NOT_REPORTED.search(description)
+                ):
+                    classification = ["committee-passage"]
 
                 if description and description.lower() != "none":
                     action_name = f"{action_name}: {description}"

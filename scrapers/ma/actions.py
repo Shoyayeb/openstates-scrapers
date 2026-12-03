@@ -82,6 +82,17 @@ _categorizer_rules = (
         ["committee-passage"],
     ),
     Rule(["^Committee reported ought to be adopted"], ["committee-passage-favorable"]),
+    # LawSignals ETL-43: "Reported from the committee on Senate Ways and Means",
+    # "... on Consumer Protection and Professional Licensure" matched nothing.
+    # A Rules committee's report is the late-file admission step ("Referred to
+    # the committee on House Rules, reported, referred to ... Joint Rules"), not
+    # the bill moving, so Rules is left out.
+    Rule(
+        # no literal spaces inside the lookahead: Rule turns each space into
+        # \s{,10}, which can match nothing and let "on" stop before the space
+        ["^Reported from the committee on(?!\\s*((House|Senate|Joint)\\s+)?Rules\\b)"],
+        ["committee-passage"],
+    ),
     Rule(
         ["Amendment #\\S+ \\((?P<legislator>.+?)\\) bundle NO rejected"],
         ["amendment-failure"],

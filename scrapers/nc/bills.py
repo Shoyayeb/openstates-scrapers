@@ -40,6 +40,12 @@ class NCBillScraper(Scraper):
         "Amend Failed": "amendment-failure",
         "Amend Adopted": "amendment-passage",
         "Became Law W/o Signature": "became-law",
+        # LawSignals ETL-43: the spelled-out form (2026-11-30), and the
+        # conference version passing a chamber ("Conf Report Adopted", "...
+        # Adopted 3rd"), 68 since 2025 with no class. "Conf Com Reported" is the
+        # report being filed, not a vote, and stays unclassified.
+        "Became Law Without Signature": "became-law",
+        "Conf Report Adopted": "passage",
         "Ch.": "became-law",
         "Veto Overridden": "veto-override-passage",
     }
