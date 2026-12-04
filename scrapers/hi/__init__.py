@@ -124,6 +124,14 @@ class Hawaii(State):
             "end_date": "2026-05-08",
             "active": True,
         },
+        {
+            "_scraped_name": "2027",
+            "identifier": "2027",
+            "name": "2027 Regular Session",
+            "start_date": "2027-01-20",
+            "end_date": "2027-05-07",
+            "active": False,
+        },
     ]
     ignored_scraped_sessions = [
         "2011",
