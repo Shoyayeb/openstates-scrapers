@@ -410,17 +410,18 @@ class Utah(State):
             "name": "2026 General Session",
             "start_date": "2026-01-20",
             "end_date": "2026-03-06",
-            "active": True,
+            "active": False,
         },
         {
             "_scraped_name": "2027 General Session",
             "classification": "primary",
             "identifier": "2027",
             "name": "2027 General Session",
-            # TODO: correct dates when published
-            "start_date": "2027-01-20",
-            "end_date": "2027-03-06",
-            "active": False,
+            # le.utah.gov: "2027 General Session of the 67th Legislature
+            # January 19, 2027 to March 5, 2027"
+            "start_date": "2027-01-19",
+            "end_date": "2027-03-05",
+            "active": True,
         },
     ]
     ignored_scraped_sessions = [
