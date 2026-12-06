@@ -281,7 +281,7 @@ class Mississippi(State):
             "active": False,
         },
         {
-            "_scraped_name": "2025 1st Extraordinary Session",
+            "_scraped_name": "2025 First Extraordinary Session",
             "classification": "special",
             "identifier": "20251E",
             "name": "2025 First Extraordinary Session",
@@ -295,17 +295,29 @@ class Mississippi(State):
             "classification": "primary",
             "identifier": "2026",
             "name": "2026 Regular Session",
-            "start_date": "2025-01-06",
-            "end_date": "2025-04-05",
+            "start_date": "2026-01-06",
+            "end_date": "2026-04-15",
             "active": True,
         },
         {
-            "_scraped_name": "2026 1st Extraordinary Session",
+            "_scraped_name": "2026 First Extraordinary Session",
             "classification": "primary",
             "identifier": "20261E",
             "name": "2026 1st Extraordinary Session",
             "start_date": "2026-07-14",
             "end_date": "2026-07-17",
+            "active": True,
+        },
+        {
+            # LawSignals ETL-45: listed from 2026-12-05 (Supreme Court
+            # districts, HB 1 and SB 2001); the site also renamed "1st" to
+            # "First" in both earlier extraordinary sessions.
+            "_scraped_name": "2026 Second Extraordinary Session",
+            "classification": "special",
+            "identifier": "20262E",
+            "name": "2026 Second Extraordinary Session",
+            "start_date": "2026-12-02",
+            "end_date": "2026-12-04",
             "active": True,
         },
     ]

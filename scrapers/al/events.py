@@ -1,6 +1,7 @@
 import datetime
 import dateutil.parser
 import json
+import re
 
 from utils import LXMLMixin
 from utils.events import match_coordinates
@@ -8,33 +9,35 @@ from utils.media import get_media_type
 from openstates.exceptions import EmptyScrape
 from openstates.scrape import Scraper, Event
 
+# ---------------------------------------------------------------------------
+# NOTE (2026-12-02): Alabama migrated their legislature website from
+#   https://alison.legislature.state.al.us
+# to:
+#   https://alaleg.gov
+
 
 class ALEventScraper(Scraper, LXMLMixin):
     def scrape(self, start=None):
-        gql_url = "https://alison.legislature.state.al.us/graphql/"
+        gql_url = "https://alaleg.gov/graphql"
 
         headers = {
             "Accept": "*/*",
             "Accept-Language": "en-US,en;q=0.9",
-            # "Authorization": "Bearer undefined",  # as of 12/4/25, this header causes "invalid token" error
             "Content-Type": "application/json",
-            "Origin": "https://alison.legislature.state.al.us",
-            "Referer": "https://alison.legislature.state.al.us/",
+            "Origin": "https://alaleg.gov",
+            "Referer": "https://alaleg.gov/",
+            # Required: the new backend 403s any request missing this header.
+            "X-Requested-With": "XMLHttpRequest",
         }
 
         if start is None:
             # start from the first of the current month
             start = datetime.datetime.today().replace(day=1).strftime("%Y-%m-%d")
 
-        # NOTE: `sessionType` was removed from the Instrument type in AL's
-        # GraphQL schema (the API now returns an `errors` array with
-        # "Cannot query field 'sessionType' on type 'Instrument'"). The bills
-        # scraper handles that path; this query just drops the field so the
-        # events endpoint actually returns data.
         query = (
-            'query meetings($body: OrganizationBody, $managedInLinx: Boolean, $autoScroll: Boolean!) {\n  meetings(\n    where: {body: {eq: $body}, startDate: {gte: "'
+            'query meetings($body: OrganizationBody, $autoScroll: Boolean!) {\n  meetings(\n    where: {body: {eq: $body}, startDate: {gte: "'
             + start
-            + '"}, managedInLinx: {eq: $managedInLinx}}\n  ) {\n    data {\n      id\n      startDate\n      startTime\n      location\n      title\n      description\n      body\n      hasPublicHearing\n      hasLiveStream\n      committeeName\n      agendaUrl\n      agendaItems @skip(if: $autoScroll) {\n        id\n        instrumentNbr\n        shortTitle\n        matter\n        recommendation\n        hasPublicHearing\n        sponsor\n        __typename\n      }\n      __typename\n    }\n    count\n    __typename\n  }\n}'
+            + '"}}\n  ) {\n    data {\n      id\n      startDate\n      startTime\n      locationName\n      title\n      description\n      body\n      hasPublicHearing\n      hasLivestream\n      livestream {\n        embedHtml\n      }\n      committeeName\n      agendaUrl\n      agendaItems @skip(if: $autoScroll) {\n        id\n        instrumentNbr\n        shortTitle\n        matter\n        recommendation\n        hasPublicHearing\n        sponsor {\n          fullName\n        }\n        __typename\n      }\n      __typename\n    }\n    count\n    __typename\n  }\n}'
         )
 
         json_data = {
@@ -45,28 +48,18 @@ class ALEventScraper(Scraper, LXMLMixin):
             },
         }
 
-        page = self.post(gql_url, headers=headers, json=json_data)
+        page = self.post(gql_url, headers=headers, json=json_data, verify=False)
         page = json.loads(page.content)
 
-        # GraphQL returns `{"errors": [...]}` with no `data` key when the query
-        # is rejected (e.g. another schema rename). Treat that as no events
-        # rather than KeyError-crashing the whole scheduler.
-        meetings = (page.get("data") or {}).get("meetings") or {}
-        rows = meetings.get("data") or []
-        if not rows:
-            if page.get("errors"):
-                self.logger.warning(
-                    f"AL GraphQL events returned no 'data.meetings.data' "
-                    f"(errors={page['errors']}); raising EmptyScrape"
-                )
+        if len(page["data"]["meetings"]["data"]) == 0:
             raise EmptyScrape
 
         event_keys = set()
 
-        for row in rows:
+        for row in page["data"]["meetings"]["data"]:
             event_date = dateutil.parser.parse(row["startDate"])
             event_title = row["title"]
-            event_location = row["location"]
+            event_location = row["locationName"]
 
             if event_location.startswith("Room"):
                 event_location = (
@@ -119,11 +112,17 @@ class ALEventScraper(Scraper, LXMLMixin):
                 )
                 event.add_committee(com)
 
-            # TODO: these break after the event passes. Is there any permalink?
-            if row["hasLiveStream"]:
-                # https://alison.legislature.state.al.us/live-stream?location=Room+200&meeting=%2223735%22
-                event_url = f"https://alison.legislature.state.al.us/live-stream?location={row['location']}&meeting=%22{row['id']}%22"
-                event.add_source(event_url)
+            # Live meetings expose an `embedHtml` field containing a Vimeo
+            # iframe embed, e.g.:
+            #   <iframe src="https://vimeo.com/event/47069/embed" ...>
+            # Extract the iframe `src` URL for add_source() rather than
+            # constructing a URL by hand (the old `/live-stream?...` URL
+            # pattern no longer exists on the new domain).
+            if row["hasLivestream"] and row.get("livestream"):
+                embed_html = row["livestream"].get("embedHtml") or ""
+                match = re.search(r'src="([^"]+)"', embed_html)
+                if match:
+                    event.add_source(match.group(1))
 
-            event.add_source("https://alison.legislature.state.al.us/todays-schedule")
+            event.add_source("https://alaleg.gov/schedule/meetings")
             yield event
