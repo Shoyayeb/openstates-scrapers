@@ -449,7 +449,9 @@ class California(State):
             "name": "2027-2028 Regular Session",
             "start_date": "2026-12-07",
             "end_date": "2028-11-30",
-            "active": False,
+            # LawSignals ETL-45: active from the day it convenes; the bill
+            # scraper raises EmptyScrape until the daily dump carries it.
+            "active": True,
         },
     ]
     ignored_scraped_sessions = [

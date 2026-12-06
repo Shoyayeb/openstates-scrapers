@@ -8,6 +8,7 @@ from lxml import etree, html
 from utils import LXMLMixin
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy import create_engine
+from openstates.exceptions import EmptyScrape
 from openstates.scrape import Scraper, Bill, VoteEvent
 from .models import CABill
 from .actions import CACategorizer
@@ -268,12 +269,19 @@ class CABillScraper(Scraper, LXMLMixin):
             },
         }
 
+        # LawSignals ETL-45: a session the dump does not carry yet (2027-2028
+        # before its first filings) is empty, not a failed run.
+        yielded = 0
         for chamber in chambers:
             for abbr, type_ in bill_types[chamber].items():
                 try:
-                    yield from self.scrape_bill_type(chamber, session, type_, abbr)
+                    for obj in self.scrape_bill_type(chamber, session, type_, abbr):
+                        yielded += 1
+                        yield obj
                 except (StopIteration, RuntimeError):
                     continue
+        if not yielded:
+            raise EmptyScrape
 
     def scrape_bill_type(
         self,
