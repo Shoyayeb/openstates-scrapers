@@ -1,9 +1,10 @@
 import re
-import dateutil.parser
-import lxml.html
+
+from openstates.exceptions import EmptyScrape
 from openstates.scrape import Scraper, Bill
 
-BASE_URL = "https://www.kslegislature.gov"
+from .apiv1 import SITE_ROOT, api_list, display_bill_id
+from .ksapi import action_codes
 
 ACTION_CLASSIFIERS = [
     (r"Prefiled", "filing"),
@@ -38,6 +39,13 @@ ACTION_CLASSIFIERS = [
     (r"Died", "failure"),
 ]
 
+# Associated documents the API names by key.
+DOCUMENT_NAMES = {
+    "fiscal_note": "Fiscal Note",
+    "supp_note": "Supplemental Note",
+    "supplemental_note": "Supplemental Note",
+}
+
 
 def _clean_sponsor_name(name):
     name = name.strip()
@@ -52,213 +60,145 @@ def _clean_sponsor_name(name):
     return name.strip()
 
 
-def _classify_action(action_text):
+def _classify_action(action_code, action_text):
+    if action_code in action_codes and action_codes[action_code]:
+        return action_codes[action_code]
     for pattern, atype in ACTION_CLASSIFIERS:
         if re.search(pattern, action_text, re.IGNORECASE):
             return atype
     return None
 
 
+def _clean_action_text(text, names):
+    """Tidy the API's status sentence.
+
+    The API renders some sentences with their names cut out and the commas
+    left behind ("appointed , and", "Representative C, , appointed"). The
+    names are in conferee_names, so put them back where the gap is, and drop
+    stray separators everywhere else.
+    """
+    text = re.sub(r"\s+", " ", text).strip()
+    if names and re.search(r"appointed\s*,\s*and\s*$", text):
+        joined = ", ".join(names[:-1]) + " and " + names[-1] if len(names) > 1 else names[0]
+        text = re.sub(r"appointed\s*,\s*and\s*$", f"appointed {joined}", text)
+    text = re.sub(r"(,\s*)+,", ",", text)
+    text = re.sub(r",\s*(appointed)", r" \1", text)
+    return text.strip(" ;,")
+
+
+def _classification(bill_no):
+    prefix = re.match(r"^[A-Z]+", bill_no.upper()).group()
+    if prefix.endswith("CR"):
+        return "concurrent resolution"
+    if prefix.endswith("R"):
+        return "resolution"
+    return "bill"
+
+
 class KSBillScraper(Scraper):
     def scrape(self, session=None):
-        yield from self.scrape_bill_list(session)
-
-    def scrape_bill_list(self, session):
         biennium = next(
             each["_scraped_name"]
             for each in self.jurisdiction.legislative_sessions
             if each["identifier"] == session
         )
-        page = 1
-        while True:
-            url = (
-                f"{BASE_URL}/{biennium}/measures/fragment/"
-                f"?per_page=20&types=bill&types=resolution"
-                f"&chambers=House&chambers=Senate"
-                f"&page={page}"  # &sort=number&dir=asc
+        count = 0
+        for row in api_list(self, "bill_status/", biennium=biennium):
+            yield self.make_bill(session, biennium, row)
+            count += 1
+        self.info(f"{count} measures from the API for {biennium}")
+        if not count:
+            # A new biennium lists nothing until its first prefiling. The
+            # API answered (a challenge raises in api_get), so this is real.
+            raise EmptyScrape
+
+    def make_bill(self, session, biennium, row):
+        bill_no = row["BILLNO"]
+        bill_id = display_bill_id(row.get("NAME") or bill_no)
+        title = (row.get("SHORTTITLE") or row.get("LONGTITLE") or bill_id).strip()
+        chamber = "upper" if bill_no.upper().startswith("S") else "lower"
+
+        bill = Bill(
+            bill_id,
+            session,
+            title,
+            chamber=chamber,
+            classification=_classification(bill_no),
+        )
+        long_title = (row.get("LONGTITLE") or "").strip()
+        if long_title and long_title != title:
+            bill.add_abstract(long_title, note="long title")
+        bill.add_source(f"{SITE_ROOT}/{biennium}/bills/{bill_no}/")
+        bill.add_source(
+            f"{SITE_ROOT}/api/v1/bill_status/{bill_no}/?biennium={biennium}",
+            note="api",
+        )
+
+        primary = []
+        for name in row.get("ORIGINAL_SPONSOR") or []:
+            clean = _clean_sponsor_name(name)
+            if clean and clean not in primary:
+                primary.append(clean)
+        for name in primary:
+            bill.add_sponsorship(
+                name=name,
+                entity_type="organization" if "committee" in name.lower() else "person",
+                primary=True,
+                classification="primary",
             )
-            resp = self.get(url)
-            doc = lxml.html.fromstring(resp.text)
-
-            bill_rows = doc.xpath("//tr[@data-href]")
-            if not bill_rows:
-                break
-
-            for row in bill_rows:
-                href = row.get("data-href", "")
-                # Skip appointments: /senate/appointments/... or /house/appointments/...
-                if "appointments" in href:
-                    continue
-                if href:
-                    yield from self.scrape_bill(session, href)
-
-            if not doc.xpath(
-                f'//a[contains(@hx-get, "page={page + 1}") or contains(@href, "page={page + 1}")]'
-            ):
-                break
-            page += 1
-
-    def scrape_bill(self, session, href):
-        # href like "/bills/SB1/" or "/resolutions/SCR1601/"
-        bill_id = href.strip("/").split("/")[-1]
-        bill_url = BASE_URL + href
-        resp = self.get(bill_url)
-        doc = lxml.html.fromstring(resp.text)
-
-        title_els = doc.xpath('//p[@class="bill-hero-sub"]/text()')
-        title = title_els[0].strip() if title_els else bill_id
-
-        badge_els = doc.xpath('//span[@class="bill-chamber-badge"]/text()')
-        badge = badge_els[0].strip() if badge_els else ""
-        chamber = "upper" if "SENATE" in badge.upper() else "lower"
-
-        badge_lower = badge.lower()
-        if "concurrent resolution" in badge_lower:
-            btype = "concurrent resolution"
-        elif "resolution" in badge_lower:
-            btype = "resolution"
-        elif "bill" in badge_lower:
-            btype = "bill"
-        else:
-            btype = "bill"
-
-        bill = Bill(bill_id, session, title, chamber=chamber, classification=btype)
-        bill.add_source(bill_url)
-
-        for subject_text in doc.xpath('//a[@class="bill-subject-tag"]/text()'):
-            bill.add_subject(subject_text.strip())
-
-        self._parse_sponsors(doc, bill)
-        self._parse_versions(doc, bill)
-
-        self._parse_actions(href, bill)
-
-        yield bill
-
-    def _parse_sponsors(self, doc, bill):
-        bill_section = doc.xpath('//div[@class="bill-section"]')
-        if not bill_section:
-            return
-        section = bill_section[0]
-
-        primary_names = set()
-        for h3 in section.xpath(".//h3"):
-            heading = h3.text_content().strip()
-            if heading in ("Original Sponsor", "Original Sponsors"):
-                primary = True
-                classification = "primary"
-            elif heading in ("Current Sponsor", "Current Sponsors"):
-                primary = False
-                classification = "cosponsor"
-            else:
+        for name in row.get("SPONSOR_NAMES") or []:
+            clean = _clean_sponsor_name(name)
+            if not clean or clean in primary:
                 continue
+            bill.add_sponsorship(
+                name=clean,
+                entity_type="organization" if "committee" in clean.lower() else "person",
+                primary=False,
+                classification="cosponsor",
+            )
 
-            # Sponsors are in multiple sibling detail-rows after the h3
-            for sibling in h3.itersiblings():
-                if sibling.tag == "h3":
-                    break
-                for link in sibling.xpath(".//a"):
-                    name = _clean_sponsor_name(link.text_content())
-                    if not name:
-                        continue
-                    if not primary and name in primary_names:
-                        continue
-                    entity_type = (
-                        "organization" if "committee" in name.lower() else "person"
-                    )
-                    bill.add_sponsorship(
-                        name=name,
-                        entity_type=entity_type,
-                        primary=primary,
-                        classification=classification,
-                    )
-                    if primary:
-                        primary_names.add(name)
-
-    def _parse_versions(self, doc, bill):
-        for version_row in doc.xpath('//details[@class="version-row"]'):
-            label_els = version_row.xpath('.//summary/span[@class="label"]/text()')
-            if not label_els:
-                continue
-            label = label_els[0].strip()
-
-            pdf_links = version_row.xpath('.//a[@class="version-pdf-link"]')
-            for link in pdf_links:
-                href = link.get("href", "")
-                if not href:
-                    self.logger.warning(
-                        f"No URL found for pdf bill version/doc {label} on {bill}"
-                    )
-                    continue
-                full_url = BASE_URL + href if href.startswith("/") else href
-                aria = link.get("aria-label", "")
-
-                if aria == "Download PDF":
-                    bill.add_version_link(label, full_url, media_type="application/pdf")
-                else:
-                    doc_name = aria.replace(" (PDF)", "").strip()
-                    doc_label = f"{label} {doc_name}" if doc_name else label
-                    bill.add_document_link(
-                        doc_label, full_url, media_type="application/pdf"
-                    )
-
-            html_links = version_row.xpath('.//a[@class="version-html-link"]')
-            for link in html_links:
-                href = link.get("href", "")
-                if not href:
-                    self.logger.warning(
-                        f"No URL found for html bill version/doc {label} on {bill}"
-                    )
-                    continue
-                full_url = BASE_URL + href if href.startswith("/") else href
-                aria = link.get("aria-label", "")
-
-                if aria == "View HTML":
-                    bill.add_version_link(label, full_url, media_type="text/html")
-                else:
-                    doc_name = aria.replace(" (HTML)", "").strip()
-                    doc_label = f"{label} {doc_name}" if doc_name else label
-                    bill.add_document_link(doc_label, full_url, media_type="text/html")
-
-    def _parse_actions(self, bill_url, bill):
-        history_base = BASE_URL + bill_url.rstrip("/") + "/history/"
-        page = 1
-        while True:
-            history_url = f"{history_base}?per_page=20&page={page}"
-            resp = self.get(history_url)
-            doc = lxml.html.fromstring(resp.text)
-            for row in doc.xpath('//tr[contains(@class,"history-row")]'):
-                msg_els = row.xpath('.//td[@class="col-primary"]')
-                if not msg_els:
-                    continue
-                action = re.sub(r"\s+", " ", msg_els[0].text_content().strip())
-
-                date_tds = row.xpath('.//td[@data-label="Date"]/text()')
-                if not date_tds:
-                    self.logger.warning(
-                        f"No date found for action row {action} for {bill}"
-                    )
-                    continue
-                date_str = date_tds[0].strip()
-                try:
-                    date = dateutil.parser.parse(date_str).strftime("%Y-%m-%d")
-                except Exception:
-                    self.logger.warning(
-                        f"Failed to parse date {date_str} for action row {action} for {bill}"
-                    )
-                    continue
-
-                chamber_els = row.xpath(
-                    './/span[contains(@class,"history-chamber")]/text()'
+        for version in row.get("versions") or []:
+            label = (version.get("VERSION") or "").strip() or "Version"
+            document = version.get("document")
+            if document:
+                bill.add_version_link(
+                    label,
+                    f"{SITE_ROOT}/{biennium}{document}",
+                    media_type="application/pdf",
+                    on_duplicate="ignore",
                 )
-                chamber_text = chamber_els[0].strip() if chamber_els else ""
-                actor = "upper" if chamber_text == "Senate" else "lower"
+            for key, path in (version.get("associated_documents") or {}).items():
+                if not path:
+                    continue
+                name = DOCUMENT_NAMES.get(key, key.replace("_", " ").title())
+                bill.add_document_link(
+                    f"{label} {name}",
+                    f"{SITE_ROOT}/{biennium}{path}",
+                    media_type="application/pdf",
+                    on_duplicate="ignore",
+                )
 
-                atype = _classify_action(action)
-                bill.add_action(action, date, chamber=actor, classification=atype)
+        history = sorted(
+            row.get("HISTORY") or [],
+            key=lambda h: (h.get("session_date") or "", h.get("occurred_datetime") or ""),
+        )
+        for item in history:
+            code = item.get("action_code") or ""
+            # Hearing notices are events (events.py reads /hearings/), and the
+            # bill pages never listed them as actions.
+            if code.startswith("misc_he"):
+                continue
+            date = item.get("session_date") or (item.get("occurred_datetime") or "")[:10]
+            text = _clean_action_text(item.get("status") or "", item.get("conferee_names"))
+            if not date or not text:
+                self.warning(f"{bill_id}: action without date or text: {item}")
+                continue
+            actor = "upper" if (item.get("chamber") or "").lower() == "senate" else "lower"
+            bill.add_action(
+                text,
+                date,
+                chamber=actor,
+                classification=_classify_action(code, text),
+            )
 
-            if not doc.xpath(
-                '//nav[@aria-label="Pagination"]//a[normalize-space(text())="Next"]'
-            ):
-                break
-            page += 1
+        return bill

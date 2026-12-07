@@ -1,8 +1,9 @@
-from utils import url_xpath
+import requests
 from openstates.scrape import State
 from .bills import KSBillScraper
 from .events import KSEventScraper
 from .votes import KSVoteScraper
+from .apiv1 import API_ROOT
 
 
 # Kansas API's 429 error response includes:
@@ -100,53 +101,36 @@ class Kansas(State):
             "identifier": "2025-2026",
             "name": "2025-2026 Regular Session",
             "start_date": "2025-01-13",
-            "end_date": "2025-05-06",
+            "end_date": "2026-04-10",
+            # Adjourned sine die. Inactive so the API scraper (LawSignals
+            # ETL-46) never re-imports it: the API words actions differently
+            # from the old bill pages, which would rewrite stored history.
+            "active": False,
+        },
+        {
+            "_scraped_name": "b2027_28",
+            "classification": "primary",
+            "identifier": "2027-2028",
+            "name": "2027-2028 Regular Session",
+            "start_date": "2027-01-11",
+            "end_date": "2028-05-31",
             "active": True,
         },
     ]
     ignored_scraped_sessions = []
 
     def get_session_list(self):
-        # Two-stage lookup. The kslegislature.org domain now 301-redirects
-        # to kslegislature.gov, and the new homepage no longer has the
-        # id="nav" container the original xpath relied on. The session
-        # slug format itself is unchanged — bill links are still served
-        # as /b<YYYY>_<YY>/measures/... — so we collect those slugs
-        # directly.
-        #
-        # If the markup parsing returns nothing (site down, rewrite,
-        # whatever), fall back to whichever sessions are flagged active
-        # in legislative_sessions. Upstream prefers a hard failure here
-        # so a site change can never silently re-tag bills, but our
-        # priority is data continuity for downstream alerts; the
-        # `_scraped_name` we hand back must already exist in
-        # legislative_sessions, so the worst case is no new bills, not
-        # bills assigned to a wrong session.
-        try:
-            hrefs = url_xpath(
-                "https://www.kslegislature.gov/",
-                '//a[contains(@href, "/measures/")]/@href',
-            )
-        except Exception:
-            hrefs = []
-
-        slugs: list[str] = []
-        seen: set[str] = set()
-        for href in hrefs:
-            # Drop a leading slash and any query string, then take the
-            # first path component (e.g. "b2025_26" from "/b2025_26/measures/?chamber=Senate").
-            first = href.lstrip("/").split("?", 1)[0].split("/", 1)[0]
-            if first.startswith("b") and first not in seen:
-                seen.add(first)
-                slugs.append(first)
-
-        if slugs:
-            return slugs
-
-        # Fallback: surface the active session so the rest of the run
-        # can proceed.
-        return [
-            s["_scraped_name"]
-            for s in self.legislative_sessions
-            if s.get("active") and s.get("_scraped_name")
-        ]
+        # LawSignals ETL-46: every HTML page on kslegislature.gov answers a
+        # Cloudflare browser challenge since about 1 December 2026, so the
+        # session list comes from the public API instead. An error raises:
+        # the old fallback to the active sessions hid a dead site.
+        response = requests.get(
+            API_ROOT + "biennia/",
+            headers={"Accept": "application/json"},
+            timeout=60,
+        )
+        response.raise_for_status()
+        data = response.json()
+        slugs = [data["active"]["biennium"]]
+        slugs += [each["biennium"] for each in data.get("archived") or []]
+        return slugs
