@@ -296,8 +296,11 @@ class Arkansas(State):
             "name": "2026 First Extraordinary Session",
             "start_date": "2026-05-04",
             "end_date": "2026-08-15",
-            "active": True,
+            "active": False,
         },
+        # Active since 2027 pre-filing was seen on 7 Dec 2026 (27 bills),
+        # LawSignals ETL-33 H-03. With 2026S1 over, it was the only session
+        # scraped and the state imported nothing on every run.
         {
             "_scraped_name": "Regular Session, 2027",
             "classification": "primary",
@@ -305,7 +308,7 @@ class Arkansas(State):
             "name": "2027 Regular Session",
             "start_date": "2027-01-11",
             "end_date": "2027-04-30",
-            "active": False,
+            "active": True,
         },
     ]
     ignored_scraped_sessions = [
