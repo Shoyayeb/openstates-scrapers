@@ -4,6 +4,7 @@ import dateutil.parser
 import lxml.html
 from utils import LXMLMixin
 from openstates.scrape import Scraper, Event
+from openstates.exceptions import EmptyScrape
 import requests
 
 strip_chars = ".,\t\n\r "
@@ -30,13 +31,23 @@ class CAEventWebScraper(Scraper, LXMLMixin):
             end_date = datetime.datetime.strptime(end, "%Y-%m-%d")
             end_date = end_date.strftime(self.date_format)
 
+        event_count = 0
         if chamber in ["upper", None]:
             for event in self.scrape_upper(start_date, end_date):
+                event_count += 1
                 yield event
 
         if chamber in ["lower", None]:
             for event in self.scrape_lower():
+                event_count += 1
                 yield event
+
+        # LawSignals ETL-45: with no hearing posted in the next 60 days (the
+        # weeks after a session convenes) this scraper returns nothing, and
+        # openstates fails the whole CA run on "no objects returned", bills
+        # included. CAEventScraper already raises EmptyScrape in that case.
+        if event_count < 1:
+            raise EmptyScrape
 
     def scrape_upper(self, start, end):
         # senate website needs start_date and end_date

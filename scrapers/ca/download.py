@@ -14,6 +14,7 @@ import subprocess
 import logging
 import lxml.html
 import argparse
+import zipfile
 from datetime import datetime
 from os.path import join, split
 from functools import partial
@@ -293,6 +294,11 @@ def _check_call(*args):
 
 
 def get_zip(filename, max_attempts=3):
+    return unpack(download_zip(filename, max_attempts))
+
+
+def download_zip(filename, max_attempts=3):
+    """Download *filename* into the working directory and check the archive."""
     dirname = filename.replace(".zip", "")
     last_err = None
     for attempt in range(1, max_attempts + 1):
@@ -325,55 +331,62 @@ def get_zip(filename, max_attempts=3):
             f"{filename} still corrupt after {max_attempts} download attempts: "
             f"{last_err}"
         )
+    return filename
 
+
+def unpack(filename):
+    dirname = filename.replace(".zip", "")
     _check_call("unzip", filename, "-d", dirname)
     _check_call("rm", "-rf", filename)
     return dirname
 
 
-# LawSignals ETL-41. A full daily dump is about 1.1 GB. On 2026-12-01 the
-# legislature published pubinfo_daily_Tue.zip at 1.3 MB (04:20, not the usual
-# 21:23); as the newest daily it was loaded into a freshly dropped capublic,
-# which then held no bills, and the scrape ended "no objects returned". A
-# daily dump this small is a partial publication, never a database.
-MIN_DAILY_BYTES = 100 * 1024**2
+# LawSignals ETL-41 and ETL-45. A daily dump is the whole database of the
+# CURRENT session only, so its size follows the session: about 1.1 GB late in
+# 2025-2026, but 2.0 MB on 2026-12-08 for 2027-2028 (102 bills, the first day
+# of bills), and about 1.3 MB with no BILL_TBL.dat at all in the week before
+# the session convened on 2026-12-07. A 100 MB floor (ETL-41) therefore threw
+# away every daily of the new session and loaded pubinfo_2027.zip, which has
+# no bills either, so capublic was empty and both CA sessions scraped nothing.
+# What makes a dump usable is that it holds bill rows, so download candidates
+# best first and load the first whose BILL_TBL.dat is not empty. Each check
+# happens BEFORE capublic is dropped, so with no usable dump the last good
+# load stays in place.
 
 
-def choose_file(contents, sizes=None):
-    """The newest daily dump that is plausibly whole, else the newest full
-    session file (pubinfo_YYYY.zip)."""
-    sizes = sizes or {}
-    newest_file, newest_file_date = None, datetime(2000, 1, 1)
-    for filename, date in contents.items():
-        date_part = filename.replace("pubinfo_", "").replace(".zip", "")
-        if not date_part.startswith("daily") or date <= newest_file_date:
-            continue
-        size = sizes.get(filename)
-        if size is not None and size < MIN_DAILY_BYTES:
-            logging.warning(f"skipping {filename}: {size} bytes is a partial dump")
-            continue
-        newest_file, newest_file_date = filename, date
-    if newest_file:
-        return newest_file
-    sessions = [f for f in contents if re.match(r"^pubinfo_\d{4}\.zip$", f)]
-    if not sessions:
-        raise RuntimeError("no usable CA dump in the listing")
-    session_file = max(sessions)
-    logging.warning(f"no whole daily dump; loading the session file {session_file}")
-    return session_file
+def candidates(contents):
+    """Dumps worth trying, best first: the daily dumps newest first, then the
+    newest full session file (pubinfo_YYYY.zip)."""
+    dailies = sorted(
+        (f for f in contents if f.startswith("pubinfo_daily_")),
+        key=lambda f: contents[f],
+        reverse=True,
+    )
+    sessions = sorted(f for f in contents if re.match(r"^pubinfo_\d{4}\.zip$", f))
+    return dailies + sessions[-1:]
 
 
-def get_data(contents, year, sizes=None):
-    files_to_get = []
+def bill_rows_bytes(zip_path):
+    """Size of BILL_TBL.dat inside the archive, 0 when it is missing."""
+    with zipfile.ZipFile(zip_path) as archive:
+        for info in archive.infolist():
+            if os.path.basename(info.filename).lower() == "bill_tbl.dat":
+                return info.file_size
+    return 0
 
-    if year:
-        files_to_get.append(f"pubinfo_{year}.zip")
-    else:
-        files_to_get.append(choose_file(contents, sizes))
 
-    for file in files_to_get:
-        dirname = get_zip(file)
-        load(dirname)
+def fetch_usable(contents, fetch=download_zip, bill_bytes=bill_rows_bytes):
+    """Download candidates in order and return the first that holds bills."""
+    for filename in candidates(contents):
+        fetch(filename)
+        size = bill_bytes(filename)
+        if size > 0:
+            logging.info(f"loading {filename}: BILL_TBL.dat is {size} bytes")
+            return filename
+        logging.warning(f"skipping {filename}: it holds no bill rows")
+        if os.path.exists(filename):
+            os.remove(filename)
+    raise RuntimeError("no CA dump in the listing holds any bill rows")
 
 
 if __name__ == "__main__":
@@ -382,12 +395,10 @@ if __name__ == "__main__":
     args = my_parser.parse_args()
     year = args.year
 
-    # Read the listing and choose the file BEFORE dropping capublic, so a
-    # listing with no usable dump leaves the last good load in place.
-    sizes = {}
-    contents = get_contents(sizes)
-    if not year:
-        choose_file(contents, sizes)
+    if year:
+        chosen = download_zip(f"pubinfo_{year}.zip")
+    else:
+        chosen = fetch_usable(get_contents())
     db_drop()
     db_create()
-    get_data(contents, year, sizes)
+    load(unpack(chosen))
