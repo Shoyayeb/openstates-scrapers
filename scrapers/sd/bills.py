@@ -18,6 +18,7 @@ SESSION_IDS = {
     "2025": "70",
     "2025s": "173",
     "2026": "71",
+    "2027": "174",  # LawSignals ETL-47: /api/Sessions, 2027 regular, read 2026-12-08
 }
 _CHAMBER_MAP = {
     "H": "lower",

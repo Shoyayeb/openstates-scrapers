@@ -64,6 +64,9 @@ SITE_IDS = {
     "2023-2024": "0932023",
     "2025-2026": "0942025",
     "2025s1": "1942025",
+    # LawSignals ETL-47: the revisor site's own option value for
+    # "95th Legislature, 2027-2028" (status_search.php, read 2026-12-08).
+    "2027-2028": "0952027",
 }
 
 version_date_re = re.compile(r"Posted on\s+(.+)")
