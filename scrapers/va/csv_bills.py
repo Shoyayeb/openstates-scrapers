@@ -14,14 +14,17 @@ tz = pytz.timezone("America/New_York")
 
 class VaCSVBillScraper(Scraper):
 
-    _members = defaultdict(list)
-    _sponsors = defaultdict(list)
-    _amendments = defaultdict(list)
-    _fiscal_notes = defaultdict(list)
-    _history = defaultdict(list)
-    _votes = defaultdict(list)
-    _bills = defaultdict(list)
-    _summaries = defaultdict(list)
+    # LawSignals ETL-50 (12): these row stores were class attributes, so two
+    # sessions scraped in one process read each other's rows (ETL-36). They
+    # are set per instance in _reset_row_stores, called at the top of scrape().
+    _members: defaultdict
+    _sponsors: defaultdict
+    _amendments: defaultdict
+    _fiscal_notes: defaultdict
+    _history: defaultdict
+    _votes: defaultdict
+    _bills: defaultdict
+    _summaries: defaultdict
 
     _session_id: str
     categorizer = Categorizer()
@@ -218,7 +221,18 @@ class VaCSVBillScraper(Scraper):
             )
         self.info("Total Sponsors Loaded: " + str(len(self._summaries)))
 
+    def _reset_row_stores(self):
+        self._members = defaultdict(list)
+        self._sponsors = defaultdict(list)
+        self._amendments = defaultdict(list)
+        self._fiscal_notes = defaultdict(list)
+        self._history = defaultdict(list)
+        self._votes = defaultdict(list)
+        self._bills = defaultdict(list)
+        self._summaries = defaultdict(list)
+
     def scrape(self, session=None):
+        self._reset_row_stores()
         if not session:
             session = self.jurisdiction.legislative_sessions[-1]["identifier"]
             self.info(f"no session specified, using {session}")
