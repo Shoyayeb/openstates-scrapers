@@ -742,6 +742,19 @@ class MNBillScraper(Scraper, LXMLMixin):
                 "//div[@id='versions']/table/tbody/tr"
             )
 
+            # LawSignals ETL-50 (13): a Senate resolution page on mnsenate.gov
+            # holds the text itself and has no versions table, so 22 MN
+            # 2025-2026 SRs and SCs were stored with no version at all (SR 10:
+            # "A Senate resolution relating to standing committees ...").
+            # The page the link lands on is then the one version there is.
+            if not other_page_version_rows and current_response.ok:
+                bill.add_version_link(
+                    "Current bill text",
+                    current_response.url,
+                    media_type="text/html",
+                    on_duplicate="ignore",
+                )
+
             for version_row in other_page_version_rows:
                 # Should be two links in the first TD, text of first one is version name
                 vers_title = version_row.xpath(".//td[1]/a/text()")[0]
