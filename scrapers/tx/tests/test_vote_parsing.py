@@ -96,5 +96,28 @@ class TestJournalDateRange(unittest.TestCase):
         )
 
 
+
+class TestNoJournalsIsEmpty(unittest.TestCase):
+    start = datetime.datetime(2027, 1, 12)
+
+    def test_first_days_without_a_journal_are_empty(self):
+        today = datetime.datetime(2027, 1, 14)
+        self.assertTrue(votes.no_journals_is_empty([], None, self.start, today))
+
+    def test_a_published_journal_is_never_empty(self):
+        today = datetime.datetime(2027, 1, 14)
+        self.assertFalse(
+            votes.no_journals_is_empty(["90RDAY01FINAL.HTM"], None, self.start, today)
+        )
+
+    def test_no_journal_a_month_in_fails_loudly(self):
+        today = datetime.datetime(2027, 2, 11)
+        self.assertFalse(votes.no_journals_is_empty([], None, self.start, today))
+
+    def test_url_match_run_is_not_softened(self):
+        today = datetime.datetime(2027, 1, 14)
+        self.assertFalse(votes.no_journals_is_empty([], "DAY02", self.start, today))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -826,6 +826,18 @@ def get_journal_date_range(session_start_date, today):
     return start, today
 
 
+NO_JOURNAL_GRACE_DAYS = 30
+
+
+def no_journals_is_empty(urls_scraped, url_match, session_start, today):
+    """True when finding no journal means the session has none yet (ETL-47)."""
+    return (
+        not urls_scraped
+        and url_match is None
+        and (today - session_start).days < NO_JOURNAL_GRACE_DAYS
+    )
+
+
 class TXVoteScraper(Scraper):
     def get_journal(self, url):
         # call scrapelib directly: openstates' resilient self.get retries a 404
@@ -860,6 +872,7 @@ class TXVoteScraper(Scraper):
                 f"Session {session} starts {session_start_date}; no journals yet"
             )
         journal_day, today = date_range
+        session_start = journal_day
         day_num = 1
         urls_scraped = []
         urls_failed_on_exception = []
@@ -957,6 +970,17 @@ class TXVoteScraper(Scraper):
         # useful if you want to ensure a certain URL is getting tried
         self.logger.debug(f"Scraped urls: {urls_tried}")
         self.logger.debug(f"Failed urls: {urls_failed_on_exception}")
+
+        # LawSignals ETL-47: in the first weeks of a session no journal may be
+        # published yet, and "no objects returned" would fail the whole Texas
+        # run, bills included. No journal at all is empty, not broken, but
+        # only that early: later, or with journals that yield no votes, the
+        # run still fails loudly.
+        if no_journals_is_empty(urls_scraped, url_match, session_start, today):
+            raise EmptyScrape(
+                f"Session {session} started {session_start:%Y-%m-%d}; "
+                "no journal published yet"
+            )
 
     def scrape_journal(self, url, page, chamber, session, session_url_filename_part):
         root = lxml.html.fromstring(page)
