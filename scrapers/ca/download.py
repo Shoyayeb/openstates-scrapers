@@ -240,9 +240,7 @@ def db_create():
     connection = MySQLdb.connect(
         host=MYSQL_HOST, user=MYSQL_USER, passwd=MYSQL_PASSWORD
     )
-    print(
-        f"mysql connection host={MYSQL_HOST}, user={MYSQL_USER}, password={MYSQL_PASSWORD}"
-    )
+    print(f"mysql connection host={MYSQL_HOST}, user={MYSQL_USER}")
     connection.autocommit(True)
     cursor = connection.cursor()
 
@@ -253,6 +251,13 @@ def db_create():
     warnings.filterwarnings("ignore", "Unknown table.*")
 
     for sql in sql_statements:
+        # capublic.sql carries `GRANT ALL ON capublic.* TO capublic@'%'
+        # IDENTIFIED BY 'capublic'`. Run as root it resets the capublic
+        # password to that default on every download; run as a user limited
+        # to the capublic schema it fails (1044) and kills the whole load.
+        # Access is provisioned once by the operator, never by the data load.
+        if sql.strip().upper().startswith("GRANT"):
+            continue
         cursor.execute(sql)
 
     cursor.close()
