@@ -304,6 +304,15 @@ class MDBillScraper(Scraper):
 
     def scrape_bill_actions(self, bill, page):
         chamber_map = {"Senate": "upper", "House": "lower", "Post Passage": "executive"}
+        # LawSignals ETL-47: the history table dropped a column (now Chamber,
+        # Calendar Date, Action, Proceedings), so td[4] became Proceedings:
+        # every action read as empty text and crashed the run, and every
+        # version link was missed. Find the Action column by its header.
+        headers = [
+            th.text_content().strip()
+            for th in page.xpath('//table[@id="detailsHistory"]/thead/tr/th')
+        ]
+        col = headers.index("Action") + 1 if "Action" in headers else 4
         for row in page.xpath('//table[@id="detailsHistory"]/tbody/tr'):
             # actions have something in the first column
             potential_chamber = row.xpath("td[1]/text()")
@@ -312,7 +321,10 @@ class MDBillScraper(Scraper):
                 action_date = row.xpath("td[2]/text()")[0].strip()
                 # self._TZ.localize(
                 action_date = datetime.datetime.strptime(action_date, "%m/%d/%Y")
-                action_text = row.xpath("td[4]/text()")[0].strip()
+                action_text = row.xpath("td[%d]" % col)[0].text_content().strip()
+                if not action_text:
+                    self.warning(f"{bill.identifier}: empty action on {action_date}")
+                    continue
                 atype, committee = _classify_action(action_text)
                 related = (
                     [{"type": "committee", "name": committee}]
@@ -326,8 +338,8 @@ class MDBillScraper(Scraper):
                     classification=atype,
                     related_entities=related,
                 )
-            elif row.xpath("td[4]/a"):
-                link = row.xpath("td[4]/a")[0]
+            elif row.xpath("td[%d]/a" % col):
+                link = row.xpath("td[%d]/a" % col)[0]
                 link_text = link.text_content().strip()
                 if link_text.startswith("Text"):
                     link_text = link_text.replace("Text - ", "")
@@ -409,7 +421,9 @@ class MDBillScraper(Scraper):
             '//dt[contains(text(), "Title")]/following-sibling::dd[1]/text()'
         )[0].strip()
 
-        if "OIS Test" in title:
+        # LawSignals ETL-47: 2027RS opened with "ITO Testing for 2027
+        # Legislative Session Bill 1" (SB 2000, HB 2000 and so on)
+        if "OIS Test" in title or "ITO Testing" in title:
             self.warning(f"Ignoring test bill {bill_id} - {title}")
             return
 
