@@ -18,6 +18,8 @@ query is silent, not failing").
 
 import re
 
+import scrapelib
+
 API_ROOT = "https://www.kslegislature.gov/api/v1/"
 SITE_ROOT = "https://www.kslegislature.gov"
 
@@ -29,8 +31,30 @@ class KansasApiError(Exception):
     pass
 
 
+class UnknownBiennium(KansasApiError):
+    """The API does not list the biennium yet (LawSignals ETL-55).
+
+    By 2026-12-14 a biennium with no measures answers HTTP 400
+    {"detail": "Unknown biennium 'b2027_28'. ..."} where it used to answer an
+    empty list. Only that exact answer counts as empty; any other 400 raises.
+    """
+
+
 def api_get(scraper, url, params=None):
-    response = scraper.get(url, params=params, headers={"Accept": "application/json"})
+    try:
+        response = scraper.get(
+            url, params=params, headers={"Accept": "application/json"}
+        )
+    except scrapelib.HTTPError as error:
+        response = error.response
+        if response.status_code == 400:
+            try:
+                detail = str(response.json().get("detail", ""))
+            except ValueError:
+                detail = ""
+            if detail.startswith("Unknown biennium"):
+                raise UnknownBiennium(detail) from error
+        raise
     content_type = response.headers.get("Content-Type", "")
     if response.headers.get("cf-mitigated") or "json" not in content_type:
         raise KansasApiError(
@@ -48,7 +72,12 @@ def api_list(scraper, path, **params):
     """
     params.setdefault("limit", PAGE_SIZE)
     url = API_ROOT + path
-    data = api_get(scraper, url, params)
+    try:
+        data = api_get(scraper, url, params)
+    except UnknownBiennium as error:
+        # Nothing to yield; each caller raises EmptyScrape on a zero count.
+        scraper.warning(f"{url}: {error}")
+        return
     while True:
         results = data.get("results")
         if not isinstance(results, list):

@@ -320,6 +320,27 @@ class Mississippi(State):
             "end_date": "2026-12-04",
             "active": True,
         },
+        {
+            # LawSignals ETL-55: listed by 2026-12-15 (upstream 28f9be8b7);
+            # an unknown session aborts the whole run.
+            "_scraped_name": "2026 Third Extraordinary Session",
+            "classification": "special",
+            "identifier": "20263E",
+            "name": "2026 Third Extraordinary Session",
+            "start_date": "2026-12-09",
+            "end_date": "2026-12-09",
+            "active": True,
+        },
+        {
+            # LawSignals ETL-55: inactive until its bills appear (ETL-47).
+            "_scraped_name": "2027 Regular Session",
+            "classification": "primary",
+            "identifier": "2027",
+            "name": "2027 Regular Session",
+            "start_date": "2027-01-05",
+            "end_date": "2027-05-10",
+            "active": False,
+        },
     ]
     ignored_scraped_sessions = [
         "2022 Extraordinary Session",

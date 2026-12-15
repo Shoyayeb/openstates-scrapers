@@ -65,7 +65,11 @@ class SenateJournalDirectory(HtmlListPage):
 
     def process_page(self):
         # Find all link to each month
-        month_links = XPath("//a[@aria-controls='journalList']/@href").match(self.root)
+        # LawSignals ETL-55: the page can list no months ("The Senate has not
+        # posted any journals yet", 2026-12-15); zero is not a failure.
+        month_links = XPath("//a[@aria-controls='journalList']/@href").match(
+            self.root, min_items=0
+        )
         for month_link in month_links:
             yield SenateJournalMonth(
                 source=URL(month_link, verify=False),

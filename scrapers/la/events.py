@@ -4,6 +4,7 @@ import datetime
 import dateutil.parser
 import lxml.html
 from openstates.scrape import Scraper, Event
+from openstates.exceptions import EmptyScrape
 from utils import LXMLMixin
 
 
@@ -11,6 +12,16 @@ class LAEventScraper(Scraper, LXMLMixin):
     _tz = pytz.timezone("America/Chicago")
 
     def scrape(self, chamber=None):
+        # LawSignals ETL-55: no meetings out of session is not a failure;
+        # a bare ScrapeError ends the whole run.
+        event_count = 0
+        for event in self._scrape_events():
+            event_count += 1
+            yield event
+        if event_count < 1:
+            raise EmptyScrape
+
+    def _scrape_events(self):
         yield from self.scrape_house_weekly_schedule()
 
         url = "https://www.legis.la.gov/legis/ByCmte.aspx"

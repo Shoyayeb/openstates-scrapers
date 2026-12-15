@@ -3,6 +3,7 @@ import pytz
 import re
 
 from openstates.scrape import Scraper
+from openstates.exceptions import EmptyScrape
 from .utils import EventConsolidator
 
 tz = pytz.timezone("US/Central")
@@ -57,4 +58,11 @@ class NDEventsCSVScraper(Scraper):
             agenda_items_list.append(agenda_item)
 
         events = EventConsolidator(agenda_items_list, events_csv_url)
-        yield from events.consolidate()
+        # LawSignals ETL-55: an empty schedule out of session is not a failure;
+        # a bare ScrapeError ends the whole run.
+        event_count = 0
+        for event in events.consolidate():
+            event_count += 1
+            yield event
+        if event_count < 1:
+            raise EmptyScrape
