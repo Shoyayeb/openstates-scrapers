@@ -6,6 +6,8 @@ from spatula import (
     XPath,
 )
 from openstates.scrape import VoteEvent, Scraper
+from openstates.exceptions import EmptyScrape
+import scrapelib
 import re
 import pytz
 import datetime as dt
@@ -26,10 +28,23 @@ class MAVoteScraper(Scraper):
             ),
             None,
         )
-        yield from HouseJournalDirectory(session=session, speaker=speaker).do_scrape(
-            scraper=self
-        )
-        yield from SenateJournalDirectory(session=session).do_scrape(scraper=self)
+        # LawSignals ETL-55: the journal pages fail on their own (House
+        # /Journal/House/ redirecting to a 500 /Error page, Senate listing no
+        # months, both 2026-12-15). Votes come from the journals only, so a
+        # journal outage must not end the run that also carries the bills.
+        count = 0
+        for directory in (
+            HouseJournalDirectory(session=session, speaker=speaker),
+            SenateJournalDirectory(session=session),
+        ):
+            try:
+                for vote in directory.do_scrape(scraper=self):
+                    count += 1
+                    yield vote
+            except scrapelib.HTTPError as error:
+                self.warning(f"{type(directory).__name__} failed: {error}")
+        if not count:
+            raise EmptyScrape
 
 
 class HouseJournalDirectory(HtmlPage):
