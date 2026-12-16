@@ -197,18 +197,18 @@ class SouthDakota(State):
             "name": "2026 Regular Session",
             "start_date": "2026-01-14",
             "end_date": "2026-03-31",
-            "active": True,
+            "active": False,
         },
         {
             # Listed by sdlegislature.gov/api/Sessions since 2026-11 (SessionId
-            # 174). Inactive until it convenes, so an unknown session no longer
-            # aborts the run (LawSignals ETL-31).
+            # 174). Active since 2026-12-17: 15 pre-filed bills (LawSignals
+            # ETL-56, upstream 5d1706ac7).
             "_scraped_name": "2027",
             "identifier": "2027",
             "name": "2027 Regular Session",
             "start_date": "2027-01-12",
             "end_date": "2027-03-31",  # Estimated
-            "active": False,
+            "active": True,
         },
     ]
     ignored_scraped_sessions = []
