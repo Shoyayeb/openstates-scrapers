@@ -29,9 +29,14 @@ class GUEventScraper(Scraper):
                 self.info(f"Skipping event from {str(e.begin)}")
                 continue
 
-            location = e.location
-            if not location or str(location).strip() == "":
+            location = str(e.location or "").strip()
+            if not location:
                 location = "See Agenda"
+            # The importer stores the location name in a varchar(200); a longer
+            # one (a pasted notice in the calendar's location field) ended the
+            # whole run at import, bills included (LawSignals ETL-56). GA and
+            # VA cut theirs the same way.
+            location = location[:200]
 
             name = e.name
             if not name:
