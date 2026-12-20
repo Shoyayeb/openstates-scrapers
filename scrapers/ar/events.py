@@ -32,7 +32,9 @@ class AREventScraper(Scraper):
         # LawSignals ETL-57: between sessions the page says so. Only that
         # sentence counts as empty: a page with neither meetings nor the
         # sentence still fails the run.
-        if "no legislative events found" in page.text_content().lower():
+        if re.search(
+            r"no\s+legislative\s+events\s+found", page.text_content(), re.IGNORECASE
+        ):
             raise EmptyScrape
 
         for row in page.xpath(

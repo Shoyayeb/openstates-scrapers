@@ -17,7 +17,7 @@ def events(monkeypatch, html):
 
 def test_no_events(monkeypatch):
     with pytest.raises(EmptyScrape):
-        events(monkeypatch, "<p>No legislative events found from 12/19/2026 to 3/19/2027.</p>")
+        events(monkeypatch, "<p>No\n   legislative events\n found from 12/19/2026 to 3/19/2027.</p>")
 
 
 def test_unknown_page_is_not_called_empty(monkeypatch):
