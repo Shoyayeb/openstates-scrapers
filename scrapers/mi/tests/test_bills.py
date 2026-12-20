@@ -1,7 +1,7 @@
 import unittest
 from unittest import mock
 
-from mi.bills import MIBillScraper
+from mi.bills import MIBillScraper, categorize_action
 
 
 SEARCH_RESULTS_WITH_DUPLICATE_BILL = """
@@ -34,6 +34,31 @@ class TestMIBillScraper(unittest.TestCase):
                 "https://legislature.mi.gov/Bills/Bill?ObjectName=2025-HB-4841",
                 "https://legislature.mi.gov/Bills/Bill?ObjectName=2025-HB-4842",
             ],
+        )
+
+
+class TestCategorizeAction(unittest.TestCase):
+    def test_supermajority_passage_is_passage(self):
+        for text in (
+            "passed by 3/4 vote; given immediate effect Roll Call #432 Yeas 92 "
+            "Nays 8 Excused 0 Not Voting 10",
+            "PASSED BY 3/4 VOTE ROLL CALL # 49 YEAS 34 NAYS 1 EXCUSED 2 NOT VOTING 0",
+            "passed by 2/3 vote; given immediate effect Roll Call #10",
+        ):
+            self.assertEqual(categorize_action(text), "passage", text)
+
+    def test_other_chamber_echo_stays_unclassified(self):
+        for text in (
+            "PASSED BY HOUSE BY 3/4 VOTE WITHOUT AMENDMENT WITH IMMEDIATE EFFECT",
+            "PASSED BY HOUSE WITH SUBSTITUTE (H-1)",
+            "passed by senate with immediate effect",
+        ):
+            self.assertIsNone(categorize_action(text), text)
+
+    def test_plain_passage_unchanged(self):
+        self.assertEqual(
+            categorize_action("passed; given immediate effect Roll Call #392"),
+            "passage",
         )
 
 

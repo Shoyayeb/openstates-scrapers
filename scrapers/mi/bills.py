@@ -33,7 +33,13 @@ BASE_URL = "https://legislature.mi.gov"
 def categorize_action(action: str) -> str:
     action_lower = action.lower()
 
+    # "PASSED BY HOUSE ..." in a Senate bill's history echoes the other
+    # chamber's own "passed; ..." line, so it stays unclassified. A
+    # supermajority vote ("passed by 3/4 vote", "passed by 2/3 vote") is the
+    # chamber's own passage and must count (LawSignals ETL-58, MI SB 704).
     if action_lower.startswith("passed by"):
+        if re.match(r"passed by \d+/\d+ vote", action_lower):
+            return "passage"
         return None
 
     for prefix, atype in _categorizers.items():
