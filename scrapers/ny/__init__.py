@@ -83,14 +83,15 @@ class NewYork(State):
             "active": True,
         },
         {
-            # LawSignals ETL-45, as upstream 2debf051e: listed once the API
-            # holds 2027 bills; inactive until the session opens.
+            # LawSignals ETL-57: active with 23 pre-filed bills on 2026-12-20.
+            # 2025-2026 stays active too while the Governor is signing its
+            # bills; turn it off in January.
             "_scraped_name": "2027",
             "identifier": "2027-2028",
             "name": "2027 Regular Session",
             "start_date": "2027-01-06",
             "end_date": "2028-12-31",
-            "active": False,
+            "active": True,
         },
     ]
     ignored_scraped_sessions = []
