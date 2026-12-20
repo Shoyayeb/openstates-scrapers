@@ -15,20 +15,33 @@ from .actions import Categorizer
 requests.packages.urllib3.disable_warnings()
 
 
+# LawSignals ETL-57: with a bill_list_file, stop reading bills after this long.
+# The scheduler kills a Massachusetts run at 6 h and then imports nothing: on
+# 2026-12-19 malegislature.gov answered at a third of its usual speed and 2,831
+# scraped bills were lost. An hour is left for events, votes and the import.
+TIME_BUDGET_MINUTES = 300
+
+
 def read_bill_list_file(path):
-    """Bill or docket numbers, one per line, spaces removed, upper case."""
+    """Bill or docket numbers, one per line, spaces removed, upper case, in the
+    file's order (the caller puts the bills that matter most first)."""
     with open(path, encoding="utf-8") as f:
-        return {line.strip().replace(" ", "").upper() for line in f if line.strip()}
+        names = [line.strip().replace(" ", "").upper() for line in f if line.strip()]
+    return list(dict.fromkeys(names))
 
 
 def filter_bill_list(bill_list, wanted):
-    """Keep the entries whose BillNumber or DocketNumber is wanted."""
-    return [
-        meta
-        for meta in bill_list
-        if (meta.get("BillNumber") or "").upper() in wanted
-        or (meta.get("DocketNumber") or "").upper() in wanted
-    ]
+    """The entries whose BillNumber or DocketNumber is wanted, in wanted's order."""
+    rank = {name: i for i, name in enumerate(wanted)}
+    last = len(rank)
+
+    def position(meta):
+        return min(
+            rank.get((meta.get(key) or "").upper(), last)
+            for key in ("BillNumber", "DocketNumber")
+        )
+
+    return sorted((m for m in bill_list if position(m) < last), key=position)
 
 
 class MABillScraper(Scraper):
@@ -90,11 +103,28 @@ class MABillScraper(Scraper):
         bill_no=None,
         scrape_chunk_number=None,
         bill_list_file=None,
+        time_budget_minutes=TIME_BUDGET_MINUTES,
     ):
+        started = time.monotonic()
         self.scrape_bill_list(session)
         if bill_list_file:
             self.bill_list = filter_bill_list(self.bill_list, read_bill_list_file(bill_list_file))
             self.info(f"bill_list_file: scraping {len(self.bill_list)} listed bills")
+            budget = float(time_budget_minutes) * 60
+            for done, bill_meta in enumerate(self.bill_list):
+                if time.monotonic() - started > budget:
+                    self.warning(
+                        f"bill_list_file: time budget of {time_budget_minutes} minutes "
+                        f"spent, {len(self.bill_list) - done} of {len(self.bill_list)} "
+                        "bills left for a later run"
+                    )
+                    return
+                bill_id = bill_meta["BillNumber"] or bill_meta["DocketNumber"]
+                bill_chamber = "lower" if "H" in bill_id else "upper"
+                if chamber and chamber != bill_chamber:
+                    continue
+                yield from self.scrape_bill(session, bill_meta, bill_chamber)
+            return
 
         # optionally scrape a single bill then exit
         if bill_no:

@@ -178,6 +178,14 @@ class MOBillScraper(Scraper, LXMLMixin):
             '//div[contains(@class,"main-header-description")]'
         )[0].text_content()
 
+        # LawSignals ETL-57: a fresh pre-file can be listed before its title is
+        # (SB 610 and SB 611, 2026-12-19). An empty title fails validation and
+        # ends the run, so skip it as parse_house_bill does; the next run reads
+        # the bill once the Senate has titled it.
+        if not bill_title.strip():
+            self.warning(f"Blank title. Skipping. {bill_identifier} / {bill_url}")
+            return
+
         bill_desc = ""
         summary_nodes = bill_page.xpath(
             '//div[contains(@class,"card")][.//div[@aria-controls="billSummaryBody"]]//div[contains(@class,"text-content--preformatted")]'

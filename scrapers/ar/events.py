@@ -4,6 +4,7 @@ import dateutil.parser
 import lxml
 import pytz
 from openstates.scrape import Scraper, Event
+from openstates.exceptions import EmptyScrape
 from utils.events import match_coordinates
 from spatula import PdfPage, URL
 
@@ -27,6 +28,12 @@ class AREventScraper(Scraper):
         page = self.get(url).content
         page = lxml.html.fromstring(page)
         page.make_links_absolute(url)
+
+        # LawSignals ETL-57: between sessions the page says so. Only that
+        # sentence counts as empty: a page with neither meetings nor the
+        # sentence still fails the run.
+        if "no legislative events found" in page.text_content().lower():
+            raise EmptyScrape
 
         for row in page.xpath(
             "//div[@id='meetingBodyWrapper']/div[contains(@class,'row')]"

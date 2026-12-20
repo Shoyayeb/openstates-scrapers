@@ -1,8 +1,10 @@
+import re
 import pytz
 import datetime
 
 import lxml.html
 from openstates.scrape import Scraper, Event
+from openstates.exceptions import EmptyScrape
 
 from . import utils
 
@@ -14,8 +16,17 @@ class PAEventScraper(Scraper):
 
     def scrape(self, chamber=None):
         chambers = [chamber] if chamber is not None else ["upper", "lower"]
+        count = 0
+        self.empty_pages = 0
         for chamber in chambers:
-            yield from self.scrape_chamber(chamber)
+            for event in self.scrape_chamber(chamber):
+                count += 1
+                yield event
+        # LawSignals ETL-57: over the holidays both pages say "There are
+        # currently no meetings scheduled". Only that sentence counts as empty:
+        # a page with neither meetings nor the sentence still fails the run.
+        if not count and self.empty_pages == len(chambers):
+            raise EmptyScrape
 
     def scrape_chamber(self, chamber):
         url = utils.urls["events"][chamber]
@@ -25,6 +36,13 @@ class PAEventScraper(Scraper):
         page = self.get(url, verify=False, headers=headers).text
         page = lxml.html.fromstring(page)
         page.make_links_absolute(url)
+
+        if re.search(
+            r"There\s+are\s+currently\s+no\s+(Committee\s+)?meetings\s+scheduled",
+            page.text_content(),
+            re.IGNORECASE,
+        ):
+            self.empty_pages += 1
 
         for div in page.xpath('//div[contains(@class, "meeting-featured-info-alt")]'):
             all_day = False

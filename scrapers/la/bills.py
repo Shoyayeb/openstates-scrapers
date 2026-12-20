@@ -3,6 +3,7 @@ import lxml.html
 import tempfile
 import os
 import re
+import time
 from collections import defaultdict
 from openstates.scrape import Scraper, Bill, VoteEvent
 from openstates.utils import convert_pdf
@@ -11,6 +12,10 @@ from utils import LXMLMixin
 
 # from . import actions
 from .actions import Categorizer
+
+
+class LAPageError(Exception):
+    """The site kept answering a request with its "Page Error" page."""
 
 
 class LABillScraper(Scraper, LXMLMixin):
@@ -119,9 +124,28 @@ class LABillScraper(Scraper, LXMLMixin):
             if page is not None:
                 yield page
 
+    def get_bill_site_page(self, url):
+        # LawSignals ETL-57: the site answers some requests with a "Page Error"
+        # page and status 200. Its 25 menu links were read as the bill's
+        # digests, and the one without an href ended the run (HB 1182,
+        # 2026-12-20). Ask again past the cache, which would replay the page.
+        write_only = self.cache_write_only
+        try:
+            for attempt in range(1, 4):
+                page = self.lxmlize(url)
+                if page.xpath("string(//title)").strip() != "Page Error":
+                    return page
+                self.warning(f"Page Error from {url}, attempt {attempt}/3")
+                self.cache_write_only = True
+                if attempt < 3:
+                    time.sleep(10 * attempt)
+        finally:
+            self.cache_write_only = write_only
+        raise LAPageError(url)
+
     def scrape_bare_page(self, url):
         try:
-            page = self.lxmlize(url)
+            page = self.get_bill_site_page(url)
             return page.xpath("//a")
         except lxml.etree.ParserError:
             return []
@@ -273,7 +297,17 @@ class LABillScraper(Scraper, LXMLMixin):
         yield vote
 
     def scrape_bill_page(self, chamber, session, bill_url, bill_abbreviation):
-        page = self.lxmlize(bill_url)
+        # Every page is read before the bill is built, so a skipped bill keeps
+        # the versions and digests of its last good scrape.
+        try:
+            yield from self._scrape_bill_page(
+                chamber, session, bill_url, bill_abbreviation
+            )
+        except LAPageError as error:
+            self.warning(f"Skipping {bill_url}: Page Error from {error}")
+
+    def _scrape_bill_page(self, chamber, session, bill_url, bill_abbreviation):
+        page = self.get_bill_site_page(bill_url)
         author = self.get_one_xpath(page, "//a[@id='ctl00_PageBody_LinkAuthor']/text()")
 
         def sbp(x):
