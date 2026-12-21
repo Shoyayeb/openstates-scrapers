@@ -599,7 +599,7 @@ class NHBillScraper(Scraper):
         return self.get(
             f"https://gc.nh.gov/dynamicdatadump/{name}?x={self.cachebreaker}",
             verify=False,
-        ).content.decode("utf-8")
+        ).content.decode("utf-8-sig")
 
     def add_source(self, bill: Bill, id: str):
         bill_url = f"https://gc.nh.gov/bill_Status/billinfo.aspx?id={id}&inflect=2"
@@ -675,7 +675,7 @@ class NHBillScraper(Scraper):
                 else:
                     last_line = line
                     self.warning("bad vote line %s" % "|".join(line))
-            session_yr = line[0].replace("\xef\xbb\xbf", "")
+            session_yr = line[0]
             body = line[1]
             vote_num = line[2]
             timestamp = line[3]
