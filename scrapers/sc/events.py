@@ -5,6 +5,7 @@ import lxml.html
 from scrapelib import HTTPError
 
 from openstates.scrape import Scraper, Event
+from openstates.exceptions import EmptyScrape
 from spatula import PdfPage, URL
 from utils.events import match_coordinates
 
@@ -123,12 +124,19 @@ class SCEventScraper(Scraper):
         return re.findall(r"live_stream\((\d+)|$", onclick)[0]
 
     def scrape(self, chamber=None, session=None):
-        if chamber:
-            yield from self.scrape_single_chamber(chamber, session)
-        else:
-            yield from self.scrape_single_chamber("legislature", session)
-            yield from self.scrape_single_chamber("upper", session)
-            yield from self.scrape_single_chamber("lower", session)
+        chambers = [chamber] if chamber else ["legislature", "upper", "lower"]
+        count = 0
+        self.empty_pages = 0
+        for ch in chambers:
+            for event in self.scrape_single_chamber(ch, session):
+                count += 1
+                yield event
+        # LawSignals: over the holidays every day on all three pages reads
+        # "No Meetings Scheduled." (week of 28 December 2026). Only that
+        # sentence counts as empty: a page with neither meetings nor the
+        # sentence still fails the run with "no objects returned".
+        if not count and self.empty_pages == len(chambers):
+            raise EmptyScrape
 
     def scrape_single_chamber(self, chamber=None, session=None):
         """
@@ -156,6 +164,15 @@ class SCEventScraper(Scraper):
                 % (chambers[chamber].upper()[0])
             )
         page = self.get_page_from_url(events_url)
+
+        content = page.xpath("//div[@id='contentsection']")
+        if (
+            content
+            and not content[0].xpath("./ul/li")
+            and "No Meetings Scheduled" in content[0].text_content()
+        ):
+            self.empty_pages += 1
+            return
 
         meeting_year = page.xpath('//h2[@class="barheader"]/span')[0].text_content()
         meeting_year = re.search(
