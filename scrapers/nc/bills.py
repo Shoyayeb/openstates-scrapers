@@ -468,7 +468,24 @@ class NCBillScraper(Scraper):
         page = self.get(url).content
         data = lxml.etree.fromstring(page)
 
+        # LawSignals OPS-100: before a session convenes the feed answers for it with
+        # the last one's bills (FiledBillsFeed/2027 served 2025's on 24 Dec 2026).
+        # North Carolina files no bill ahead of the opening day.
+        start = next(
+            each["start_date"]
+            for each in self.jurisdiction.legislative_sessions
+            if each["identifier"] == session
+        )
+        earliest = dt.date.fromisoformat(start) - dt.timedelta(days=7)
+
         for item in data[0][4:]:
+            filed = item.findtext("fileddate")
+            if (
+                start >= "2027"
+                and filed
+                and dt.datetime.strptime(filed, "%m/%d/%Y").date() < earliest
+            ):
+                continue
             bill_id = item[1].text
             bill_type = item[7].text
             bill_title = item[4].text
