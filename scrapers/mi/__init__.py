@@ -77,6 +77,17 @@ class Michigan(State):
             "end_date": "2026-12-31",
             "active": True,
         },
+        {
+            # LawSignals OPS-100, read 24 Dec 2026: legislature.mi.gov, both chambers
+            # adjourned until 13 January 2027.
+            "_scraped_name": "2027-2028",
+            "classification": "primary",
+            "identifier": "2027-2028",
+            "name": "2027-2028 Regular Session",
+            "start_date": "2027-01-13",
+            "end_date": "2028-12-31",
+            "active": True,
+        },
     ]
     ignored_scraped_sessions = [
         "All",

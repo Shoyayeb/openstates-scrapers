@@ -255,7 +255,7 @@ class Minnesota(State):
             "start_date": "2027-01-12",
             # TODO: update end_date
             "end_date": "2028-05-22",
-            "active": False,
+            "active": True,
         },
     ]
     ignored_scraped_sessions = [

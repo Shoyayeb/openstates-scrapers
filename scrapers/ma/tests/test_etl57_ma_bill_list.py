@@ -18,6 +18,38 @@ def test_list_file_order_is_kept(tmp_path):
     assert [m["BillNumber"] or m["DocketNumber"] for m in found] == ["S9", "H1", "HD5"]
 
 
+def test_a_line_names_its_own_court(tmp_path):
+    # OPS-100: every General Court numbers from H1, so H1 alone is ambiguous
+    path = tmp_path / "t.txt"
+    path.write_text("195/HD77\n194/H 1\nS9\n")
+    assert read_bill_list_file(str(path), "194") == ["H1", "S9"]
+    assert read_bill_list_file(str(path), "195") == ["HD77", "S9"]
+
+
+def test_a_second_session_does_not_read_the_first_ones_bills(monkeypatch, tmp_path):
+    path = tmp_path / "t.txt"
+    path.write_text("194/H1\n195/H1\n195/HD2\n")
+    lists = {"194": [meta("H1"), meta("H2")], "195": [meta(None, "HD2")]}
+    read = []
+
+    class Response:
+        def __init__(self, url):
+            court = url.split("/GeneralCourts/")[1].split("/")[0]
+            self.content = bills.json.dumps(lists[court])
+
+    for session in ("194th", "195th"):
+        scraper = MABillScraper.__new__(MABillScraper)
+        monkeypatch.setattr(scraper, "info", lambda *a: None, raising=False)
+        monkeypatch.setattr(scraper, "get", lambda url, **kw: Response(url), raising=False)
+        monkeypatch.setattr(
+            scraper, "scrape_bill",
+            lambda s, m, c: read.append((s, m["BillNumber"] or m["DocketNumber"])) or iter(()),
+            raising=False,
+        )
+        list(scraper.scrape(session=session, bill_list_file=str(path)))
+    assert read == [("194th", "H1"), ("195th", "HD2")]
+
+
 def run(monkeypatch, tmp_path, clock):
     path = tmp_path / "t.txt"
     path.write_text("S9\nH1\nH2\n")
@@ -38,6 +70,7 @@ def run(monkeypatch, tmp_path, clock):
     monkeypatch.setattr(scraper, "scrape_bill", scrape_bill, raising=False)
     ticks = iter(clock)
     monkeypatch.setattr(bills.time, "monotonic", lambda: next(ticks))
+    monkeypatch.setattr(bills, "_run_started", None)
     list(scraper.scrape(session="194th", bill_list_file=str(path)))
     return read, warnings
 

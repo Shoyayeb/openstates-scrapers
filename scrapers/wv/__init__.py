@@ -282,10 +282,19 @@ class WestVirginia(State):
             "end_date": "2026-03-14",
             "active": True,
         },
+        {
+            # LawSignals OPS-100, read 24 Dec 2026: wvlegislature.gov gives both dates.
+            "_scraped_name": "2027",
+            "classification": "primary",
+            "identifier": "2027",
+            "name": "2027 Regular Session",
+            "start_date": "2027-01-13",
+            "end_date": "2027-03-13",
+            "active": True,
+        },
     ]
     ignored_scraped_sessions = [
         "2029",
-        "2027",
         *(str(each) for each in range(1930, 2011)),
     ]
 

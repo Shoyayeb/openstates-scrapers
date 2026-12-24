@@ -237,7 +237,7 @@ class Maryland(State):
             "name": "2027 Regular Session",
             "start_date": "2027-01-13",
             "end_date": "2027-04-12",
-            "active": False,
+            "active": True,
         },
     ]
     ignored_scraped_sessions = [

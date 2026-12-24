@@ -74,6 +74,9 @@ class WIBillScraper(Scraper):
                 last_subject = last_subject_div[0]
 
     def scrape(self, chamber=None, session=None):
+        # LawSignals OPS-100: class attributes, so a second session in the same run
+        # would inherit the first one's; bill numbers start again every session.
+        self.subjects = defaultdict(list)
         chambers = [chamber] if chamber is not None else ["upper", "lower"]
 
         for chamber in chambers:

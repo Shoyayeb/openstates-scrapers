@@ -306,6 +306,17 @@ class Louisiana(State):
             "end_date": "2026-06-01",
             "active": True,
         },
+        {
+            # LawSignals OPS-100, read 24 Dec 2026: legis.la.gov SessionInfo_27RS.aspx gives
+            # both dates.
+            "_scraped_name": "2027 Regular Session",
+            "classification": "primary",
+            "identifier": "2027",
+            "name": "2027 Regular Session",
+            "start_date": "2027-04-12",
+            "end_date": "2027-06-10",
+            "active": True,
+        },
     ]
     ignored_scraped_sessions = [
         "2024 Organizational Session",

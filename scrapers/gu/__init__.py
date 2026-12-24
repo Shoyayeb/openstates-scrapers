@@ -26,6 +26,15 @@ class Guam(State):
             "end_date": "2026-12-31",
             "active": True,
         },
+        {
+            # LawSignals OPS-100, read 24 Dec 2026: Guam Code, the first Monday in January.
+            "_scraped_name": "39th",
+            "identifier": "39th",
+            "name": "39th Guam Legislature",
+            "start_date": "2027-01-04",
+            "end_date": "2028-12-31",
+            "active": True,
+        },
     ]
     ignored_scraped_sessions = [
         "36th Guam Legislature",

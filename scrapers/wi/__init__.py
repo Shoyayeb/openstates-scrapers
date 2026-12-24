@@ -200,6 +200,17 @@ class Wisconsin(State):
             "end_date": "2026-05-25",
             "active": True,
         },
+        {
+            # LawSignals OPS-100, read 24 Dec 2026: 2025 SJR 1, inauguration of the 2027
+            # legislature on 4 January 2027.
+            "_scraped_name": "2027 Regular Session",
+            "classification": "primary",
+            "identifier": "2027",
+            "name": "2027-2028 Regular Session",
+            "start_date": "2027-01-04",
+            "end_date": "2029-01-01",
+            "active": True,
+        },
     ]
     ignored_scraped_sessions = [
         "January 2020 Special Session",

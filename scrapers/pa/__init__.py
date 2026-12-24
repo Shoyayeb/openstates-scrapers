@@ -107,6 +107,18 @@ class Pennsylvania(State):
             "active": True,
             "extras": {"session_year": "2025"},
         },
+        {
+            # LawSignals OPS-100, read 24 Dec 2026: Constitution II.4, the first Tuesday of
+            # January.
+            "_scraped_name": "2027-2028 Regular Session",
+            "classification": "primary",
+            "identifier": "2027-2028",
+            "name": "2027-2028 Regular Session",
+            "start_date": "2027-01-05",
+            "end_date": "2028-11-30",
+            "extras": {"session_year": "2027"},
+            "active": True,
+        },
     ]
     ignored_scraped_sessions = [
         "1965-1966 Special Session #1",

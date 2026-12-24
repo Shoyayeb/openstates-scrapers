@@ -202,9 +202,9 @@ class Oklahoma(State):
             "_scraped_name": "2027 Regular Session",
             "identifier": "2027",
             "name": "2027 Regular Session",
-            # TODO real dates
-            "start_date": "2027-02-02",
-            "end_date": "2027-05-29",
+            # okhouse.gov: "Monday, February 1, 2027 at 12:00 pm"
+            "start_date": "2027-02-01",
+            "end_date": "2027-05-28",
             "active": True,
         },
     ]

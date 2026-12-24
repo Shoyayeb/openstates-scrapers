@@ -171,6 +171,17 @@ class Illinois(State):
             "classification": "primary",
             "active": True,
         },
+        {
+            # LawSignals OPS-100, read 24 Dec 2026: Constitution IV.5, the second Wednesday
+            # of January; the 106th opens on 10 January 2029.
+            "_scraped_name": "105th General Assembly (2027-2028)",
+            "classification": "primary",
+            "identifier": "105th",
+            "name": "105th Regular Session",
+            "start_date": "2027-01-13",
+            "end_date": "2029-01-09",
+            "active": True,
+        },
     ]
 
     ignored_scraped_sessions = [

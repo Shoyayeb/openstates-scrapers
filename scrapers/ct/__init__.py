@@ -133,6 +133,15 @@ class Connecticut(State):
             "end_date": "2026-05-06",
             "active": True,
         },
+        {
+            # LawSignals OPS-100, read 24 Dec 2026: cga.ct.gov gives both dates.
+            "_scraped_name": "2027",
+            "identifier": "2027",
+            "name": "2027 Regular Session",
+            "start_date": "2027-01-06",
+            "end_date": "2027-06-09",
+            "active": True,
+        },
     ]
     ignored_scraped_sessions = [
         "1991",

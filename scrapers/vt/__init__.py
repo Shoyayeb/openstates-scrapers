@@ -112,6 +112,17 @@ class Vermont(State):
             "end_date": "2026-05-08",
             "active": True,
         },
+        {
+            # LawSignals OPS-100, read 24 Dec 2026: Constitution II.7, the first Wednesday
+            # after the first Monday of January; the end is approximate.
+            "_scraped_name": "2027-2028 Session",
+            "classification": "primary",
+            "identifier": "2027-2028",
+            "name": "2027-2028 Regular Session",
+            "start_date": "2027-01-06",
+            "end_date": "2028-05-12",
+            "active": True,
+        },
     ]
     ignored_scraped_sessions = [
         "2020 Training Session",

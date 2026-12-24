@@ -90,9 +90,11 @@ class NorthDakota(State):
             "_scraped_name": "70th Legislative Assembly (2027-28)",
             "identifier": "70",
             "name": "70th Legislative Assembly (2027-28)",
-            "start_date": "2027-01-07",  # TODO approximate; get real date when closer
-            "end_date": "2028-05-02",  # TODO approximate; get real date when closer
-            "active": False,
+            # LawSignals OPS-100: N.D.C.C. 54-03-02, the first Tuesday after
+            # 3 January; the end is MultiState's.
+            "start_date": "2027-01-05",
+            "end_date": "2027-04-30",
+            "active": True,
         },
     ]
     ignored_scraped_sessions = [

@@ -136,6 +136,17 @@ class RhodeIsland(State):
             "end_date": "2026-06-30",
             "active": True,
         },
+        {
+            # LawSignals OPS-100, read 24 Dec 2026: Constitution VI.3, the first Tuesday of
+            # January; the end is approximate.
+            "_scraped_name": "2027",
+            "classification": "primary",
+            "identifier": "2027",
+            "name": "2027 Regular Session",
+            "start_date": "2027-01-05",
+            "end_date": "2027-06-30",
+            "active": True,
+        },
     ]
     ignored_scraped_sessions = [
         "2015",

@@ -103,6 +103,18 @@ class Nebraska(State):
             "classification": "primary",
             "active": True,
         },
+        {
+            # LawSignals OPS-100, read 24 Dec 2026: nebraskalegislature.gov gives 6 January
+            # 2027. bills.py reads one list per year between the two dates, and the 2028
+            # list does not exist yet: move end_date to April 2028 in January 2028.
+            "_scraped_name": "110th Legislature 1st and 2nd Sessions",
+            "classification": "primary",
+            "identifier": "110",
+            "name": "110th Legislature (2027-2028)",
+            "start_date": "2027-01-06",
+            "end_date": "2027-06-03",
+            "active": True,
+        },
     ]
     ignored_scraped_sessions = [
         "101st Legislature 1st and 2nd Sessions",

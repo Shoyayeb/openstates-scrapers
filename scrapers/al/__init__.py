@@ -63,6 +63,17 @@ class Alabama(State):
             "end_date": "2026-04-02",
             "active": True,
         },
+        {
+            # LawSignals OPS-100, read 24 Dec 2026: alison.legislature.state.al.us gives
+            # 2 February 2027 (organizational session 12 January); the end is MultiState's.
+            "_scraped_name": "Regular Session 2027",
+            "classification": "primary",
+            "identifier": "2027rs",
+            "name": "2027 Regular Session",
+            "start_date": "2027-02-02",
+            "end_date": "2027-05-13",
+            "active": True,
+        },
     ]
     ignored_scraped_sessions = []
 
@@ -72,10 +83,12 @@ class Alabama(State):
             "Regular Session 2024",
             "Regular Session 2025",
             "Regular Session 2026",
+            "Regular Session 2027",
         ]
 
     def get_scraper_ids(self, session):
         ids = {
+            "2027rs": {"session_year": "2027", "session_type": "2027 Regular Session"},
             "2026rs": {"session_year": "2026", "session_type": "2026 Regular Session"},
             "2025rs": {"session_year": "2025", "session_type": "2025 Regular Session"},
             "2024rs": {"session_year": "2024", "session_type": "2024 Regular Session"},

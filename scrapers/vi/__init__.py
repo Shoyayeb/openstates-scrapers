@@ -70,6 +70,17 @@ class VirginIslands(State):
             "end_date": "2026-12-31",
             "active": True,
         },
+        {
+            # LawSignals OPS-100, read 24 Dec 2026: 48 U.S.C. 1573, the second Monday in
+            # January.
+            "_scraped_name": "37",
+            "classification": "primary",
+            "identifier": "37",
+            "name": "2027-2028 Regular Session",
+            "start_date": "2027-01-11",
+            "end_date": "2028-12-31",
+            "active": True,
+        },
     ]
     ignored_scraped_sessions = ["21", "22", "23", "24", "25", "26", "27", "28", "29"]
 

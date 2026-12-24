@@ -197,6 +197,17 @@ class Colorado(State):
             "end_date": "2026-05-13",
             "active": True,
         },
+        {
+            # LawSignals OPS-100, read 24 Dec 2026: the General Assembly's 2027 calendar;
+            # the end is 120 days on.
+            "_scraped_name": "2027 Regular Session",
+            "classification": "primary",
+            "identifier": "2027A",
+            "name": "2027 Regular Session",
+            "start_date": "2027-01-11",
+            "end_date": "2027-05-10",
+            "active": True,
+        },
     ]
     ignored_scraped_sessions = [
         "2020 Extraordinary Session",

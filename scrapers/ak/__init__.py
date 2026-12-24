@@ -62,6 +62,16 @@ class Alaska(State):
             "end_date": "2025-05-21",
             "active": True,
         },
+        {
+            # LawSignals OPS-100, read 24 Dec 2026: akleg.gov gives 19 January 2027; the end is
+            # MultiState's.
+            "_scraped_name": "35th Legislature (2027-2028)",
+            "identifier": "35",
+            "name": "35th Legislature (2027-2028)",
+            "start_date": "2027-01-19",
+            "end_date": "2027-05-19",
+            "active": True,
+        },
     ]
     ignored_scraped_sessions = [
         "27th Legislature (2011-2012)",

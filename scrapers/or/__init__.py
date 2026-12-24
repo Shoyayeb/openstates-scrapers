@@ -232,6 +232,17 @@ class Oregon(State):
             "end_date": "2026-03-09",
             "active": True,
         },
+        {
+            # LawSignals OPS-100, read 24 Dec 2026: ORS 171.010, the Tuesday after Martin
+            # Luther King Day, and the 2027 Session Calendar (swearing in on 11 January);
+            # the end is 160 days on.
+            "_scraped_name": "2027 Regular Session",
+            "identifier": "2027R1",
+            "name": "2027 Regular Session",
+            "start_date": "2027-01-19",
+            "end_date": "2027-06-27",
+            "active": True,
+        },
     ]
     ignored_scraped_sessions = [
         # OR site reports this placeholder distinct from "2025-2026 Interim";
@@ -242,6 +253,7 @@ class Oregon(State):
         "Mock Session 2024",
         "2023-2024 Interim",
         "2025-2026 Interim",
+        "2027-2028 Interim",
         "Mock Session 2023",
         "2021-2022 Interim",
         "Mock Session 2020",

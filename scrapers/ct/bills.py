@@ -27,6 +27,9 @@ class CTBillScraper(Scraper):
     action_list = {}
 
     def scrape(self, chamber=None, session=None):
+        # LawSignals OPS-100: class attributes, so a second session in the same run
+        # would inherit the first one's; bill numbers start again every session.
+        self.action_list = {}
         chambers = [chamber] if chamber is not None else ["upper", "lower"]
         self.bills = defaultdict(list)
         self._committee_names = {}

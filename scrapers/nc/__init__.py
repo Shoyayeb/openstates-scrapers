@@ -382,6 +382,17 @@ class NorthCarolina(State):
             "end_date": "2026-10-08",
             "active": True,
         },
+        {
+            # LawSignals OPS-100, read 24 Dec 2026: ncleg.gov calendar, both chambers convene
+            # 13 January 2027; the end is approximate.
+            "_scraped_name": "2027-2028 Session",
+            "classification": "primary",
+            "identifier": "2027",
+            "name": "2027-2028 Session",
+            "start_date": "2027-01-13",
+            "end_date": "2028-07-31",
+            "active": True,
+        },
     ]
     ignored_scraped_sessions = []
 

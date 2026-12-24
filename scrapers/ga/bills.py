@@ -2,6 +2,7 @@ import re
 import requests
 from collections import defaultdict
 
+from openstates.exceptions import EmptyScrape
 from openstates.scrape import Scraper, Bill, VoteEvent
 
 from .util import (
@@ -81,6 +82,18 @@ class GABillScraper(Scraper):
         mem = backoff(self.mservice.GetMember, member_id)
         member_cache[member_id] = mem
         return mem
+
+    def find_session_id(self, session):
+        """The site's own Id for a session, read off its list (LawSignals OPS-100)."""
+        name = next(
+            each["_scraped_name"]
+            for each in self.jurisdiction.legislative_sessions
+            if each["identifier"] == session
+        )
+        for each in backoff(get_client("Session").service.GetSessions)["Session"]:
+            if each["Description"].strip() == name:
+                return each["Id"]
+        return None
 
     def scrape_subjects(self, session_id):
         """Build a mapping of legislation_id -> [subject names] via the REST API."""
@@ -217,7 +230,9 @@ class GABillScraper(Scraper):
             "STH": None,
             "HTS": None,
         }
-        sid = SESSION_SITE_IDS[session]
+        sid = SESSION_SITE_IDS.get(session) or self.find_session_id(session)
+        if not sid:
+            raise EmptyScrape(f"legis.ga.gov does not list {session} yet")
 
         self.scrape_subjects(sid)
 

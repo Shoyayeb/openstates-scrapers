@@ -44,6 +44,10 @@ class ALBillScraper(Scraper):
     }
 
     def scrape(self, session):
+        # LawSignals OPS-100: class attributes, so a second session in the same run
+        # would inherit the first one's; bill numbers start again every session.
+        self.bill_ids = set()
+        self.vote_keys = set()
         scraper_ids = self.jurisdiction.get_scraper_ids(session)
         self.session_year = scraper_ids["session_year"]
         self.session_type = scraper_ids["session_type"]

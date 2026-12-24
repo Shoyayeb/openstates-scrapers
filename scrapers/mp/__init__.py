@@ -29,6 +29,16 @@ class NorthernMarianaIslands(State):
             "end_date": "2026-12-31",
             "active": True,
         },
+        {
+            # LawSignals OPS-100, read 24 Dec 2026: Constitution II.13, the second Monday of
+            # January.
+            "_scraped_name": "25",
+            "identifier": "25",
+            "name": "25th Commonwealth Legislature",
+            "start_date": "2027-01-11",
+            "end_date": "2028-12-31",
+            "active": True,
+        },
     ]
     ignored_scraped_sessions = []
 

@@ -3,6 +3,7 @@ import datetime
 
 import lxml.html
 
+from openstates.exceptions import EmptyScrape
 from openstates.scrape import Scraper, Bill, VoteEvent
 from . import actions
 
@@ -45,7 +46,17 @@ class AKBillScraper(Scraper):
                 )  # Search for the content between the last set of brackets
                 conference_committee_bills_list.append(bill_id)
 
-        for bill_link in doc.xpath("//tr//td[1]//nobr[1]//a[1]"):
+        # LawSignals OPS-100: before a legislature opens, akleg.gov answers for it
+        # with the last one's list (Range/35 links to Bill/Detail/34 on 24 Dec 2026).
+        bill_links = [
+            link
+            for link in doc.xpath("//tr//td[1]//nobr[1]//a[1]")
+            if f"/bill/detail/{session}?" in link.get("href", "").lower()
+        ]
+        if not bill_links:
+            raise EmptyScrape(f"akleg.gov lists no bills of the {session}th yet")
+
+        for bill_link in bill_links:
             bill_abbr = bill_link.text
             if " " in bill_abbr:
                 bill_abbr = bill_abbr.split(" ")[0]

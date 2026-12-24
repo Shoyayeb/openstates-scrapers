@@ -202,6 +202,16 @@ class Kentucky(State):
             "end_date": "2026-04-15",
             "active": True,
         },
+        {
+            # LawSignals OPS-100, read 24 Dec 2026: legislature.ky.gov 27RS_Calendar.pdf.
+            "_scraped_name": "2027 Regular Session",
+            "classification": "primary",
+            "identifier": "2027RS",
+            "name": "2027 Regular Session",
+            "start_date": "2027-01-05",
+            "end_date": "2027-03-30",
+            "active": True,
+        },
     ]
     ignored_scraped_sessions = [
         "2020 Regualr Session Prefiled",

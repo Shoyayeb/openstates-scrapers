@@ -159,6 +159,16 @@ class Wyoming(State):
             "end_date": "2026-03-06",
             "active": True,
         },
+        {
+            # LawSignals OPS-100, read 24 Dec 2026: the upstream entry, 12 January to 8 March.
+            "_scraped_name": "2027",
+            "classification": "primary",
+            "identifier": "2027",
+            "name": "2027 Regular Session",
+            "start_date": "2027-01-12",
+            "end_date": "2027-03-08",
+            "active": True,
+        },
     ]
     ignored_scraped_sessions = [
         "2010",
@@ -174,4 +184,4 @@ class Wyoming(State):
     ]
 
     def get_session_list(self):
-        return [str(x) for x in range(2011, 2026)]
+        return [str(x) for x in range(2011, 2028)]

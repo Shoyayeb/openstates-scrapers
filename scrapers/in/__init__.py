@@ -172,7 +172,9 @@ class Indiana(State):
             "classification": "primary",
             "identifier": "2027",
             "name": "2027 Regular Session",
-            "start_date": "2027-01-06",
+            # The House reconvenes on 11 January 2027 and the Senate on the 19th (the
+            # majority offices, Indiana Capital Chronicle, 16 November 2026).
+            "start_date": "2027-01-11",
             "end_date": "2027-04-29",
             "active": True,
         },

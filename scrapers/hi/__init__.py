@@ -130,7 +130,7 @@ class Hawaii(State):
             "name": "2027 Regular Session",
             "start_date": "2027-01-20",
             "end_date": "2027-05-07",
-            "active": False,
+            "active": True,
         },
     ]
     ignored_scraped_sessions = [

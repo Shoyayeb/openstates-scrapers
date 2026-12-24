@@ -7,6 +7,7 @@ import pytz
 import scrapelib
 import requests
 import lxml.html
+from openstates.exceptions import EmptyScrape
 from openstates.scrape import Scraper, Bill, VoteEvent
 from openstates.utils import convert_pdf
 
@@ -28,6 +29,10 @@ headers = {
 }
 
 session_details = {
+    # LawSignals OPS-100: no SessionId, so find_session_id reads it off the site
+    # once the 105th is the current General Assembly. The speaker and president
+    # are elected on 13 January 2027.
+    "105th": {"params": {"GA": "105"}},
     # TODO: move this to session metadata
     "104th": {
         "speaker": "Welch",
@@ -316,8 +321,27 @@ class IlBillScraper(Scraper):
                 self.warning("SSL error on %s (%s), retrying in %ss" % (url, e, wait))
                 time.sleep(wait)
 
+    def find_session_id(self, session):
+        """The site's own SessionID for a General Assembly, None until it is current."""
+        html = self.get(f"{BASE_URL}/Legislation", headers=headers, verify=False).text
+        if f"{session} General Assembly" not in html:
+            return None
+        ids = re.findall(r"SessionID=(\d+)", html, re.IGNORECASE)
+        # the page still links the last General Assembly while it changes over
+        known = {
+            each["params"].get("SessionId") or each["params"].get("SessionID")
+            for each in session_details.values()
+        }
+        ids = [each for each in ids if each not in known]
+        return max(set(ids), key=ids.count) if ids else None
+
     def get_bill_urls(self, chamber, session, doc_type):
         params = session_details[session]["params"]
+        if "SessionId" not in params:
+            found = self.find_session_id(session)
+            if not found:
+                raise EmptyScrape(f"ilga.gov does not list the {session} yet")
+            params["SessionId"] = found
         url = "{}/Legislation/RegularSession/{}?SessionId={}".format(
             BASE_URL,
             doc_type,
@@ -826,9 +850,9 @@ class IlBillScraper(Scraper):
         votes = find_columns_and_parse(vote_lines)
         for name, vcode in votes.items():
             if name == "Mr. Speaker":
-                name = session_details[session]["speaker"]
+                name = session_details[session].get("speaker", name)
             elif name == "Mr. President":
-                name = session_details[session]["president"]
+                name = session_details[session].get("president", name)
             else:
                 # Converts "Davis,William" to "Davis, William".
                 name = re.sub(r"\,([a-zA-Z])", r", \1", name)

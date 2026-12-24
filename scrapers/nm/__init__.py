@@ -243,6 +243,17 @@ class NewMexico(State):
             "end_date": "2026-02-19",
             "active": True,
         },
+        {
+            # LawSignals OPS-100, read 24 Dec 2026: nmlegis.gov, opening day 19 January,
+            # prefiling from 4 January.
+            "_scraped_name": "2027 Regular",
+            "classification": "primary",
+            "identifier": "2027",
+            "name": "2027 Regular Session",
+            "start_date": "2027-01-19",
+            "end_date": "2027-03-20",
+            "active": True,
+        },
     ]
     ignored_scraped_sessions = [
         "2010 2nd Special",

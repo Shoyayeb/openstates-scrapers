@@ -129,6 +129,17 @@ class Massachusetts(State):
             "active": True,
             "extras": {"house_speaker": "Mariano"},
         },
+        {
+            # LawSignals OPS-100, read 24 Dec 2026: Constitution, the first Wednesday of
+            # January.
+            "_scraped_name": "195th",
+            "classification": "primary",
+            "identifier": "195th",
+            "name": "195th Legislature (2027-2028)",
+            "start_date": "2027-01-06",
+            "end_date": "2028-07-31",
+            "active": True,
+        },
     ]
     ignored_scraped_sessions = ["185th"]
 

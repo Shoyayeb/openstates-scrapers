@@ -21,12 +21,23 @@ requests.packages.urllib3.disable_warnings()
 # scraped bills were lost. An hour is left for events, votes and the import.
 TIME_BUDGET_MINUTES = 300
 
+# LawSignals OPS-100: the budget is the run's, not the session's. openstates makes
+# a new scraper per session in one process, and two full budgets pass the 6 h kill.
+_run_started = None
 
-def read_bill_list_file(path):
+
+def read_bill_list_file(path, court=None):
     """Bill or docket numbers, one per line, spaces removed, upper case, in the
-    file's order (the caller puts the bills that matter most first)."""
+    file's order (the caller puts the bills that matter most first).
+
+    A line "195/HD77" is for the 195th General Court alone, since every court
+    numbers from H1 again; a bare "HD77" is for whichever session is running."""
+    names = []
     with open(path, encoding="utf-8") as f:
-        names = [line.strip().replace(" ", "").upper() for line in f if line.strip()]
+        for line in f:
+            line_court, _, name = line.strip().replace(" ", "").upper().rpartition("/")
+            if name and (not line_court or court is None or line_court == court):
+                names.append(name)
     return list(dict.fromkeys(names))
 
 
@@ -105,10 +116,18 @@ class MABillScraper(Scraper):
         bill_list_file=None,
         time_budget_minutes=TIME_BUDGET_MINUTES,
     ):
-        started = time.monotonic()
+        global _run_started
+        if _run_started is None:
+            _run_started = time.monotonic()
+        started = _run_started
+        # a class attribute, so a second session would append to the first's list
+        self.bill_list = []
         self.scrape_bill_list(session)
         if bill_list_file:
-            self.bill_list = filter_bill_list(self.bill_list, read_bill_list_file(bill_list_file))
+            court = re.sub(r"[^0-9]", "", session)
+            self.bill_list = filter_bill_list(
+                self.bill_list, read_bill_list_file(bill_list_file, court)
+            )
             self.info(f"bill_list_file: scraping {len(self.bill_list)} listed bills")
             budget = float(time_budget_minutes) * 60
             for done, bill_meta in enumerate(self.bill_list):

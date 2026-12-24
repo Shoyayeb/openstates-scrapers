@@ -179,7 +179,7 @@ class Idaho(State):
             "name": "69th Legislature, 1st Regular Session (2027)",
             "start_date": "2027-01-11",
             "end_date": "2027-04-02",
-            "active": False,
+            "active": True,
             "extras": {"house_speaker": "Moyle"},
         },
     ]

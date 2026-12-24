@@ -79,6 +79,9 @@ class OKBillScraper(Scraper):
     }
 
     def scrape(self, chamber=None, session=None, only_bills=None):
+        # LawSignals OPS-100: class attributes, so a second session in the same run
+        # would inherit the first one's; bill numbers start again every session.
+        self.subject_map = collections.defaultdict(list)
         chambers = [chamber] if chamber else ["upper", "lower"]
         for chamber in chambers:
             yield from self.scrape_chamber(chamber, session, only_bills)

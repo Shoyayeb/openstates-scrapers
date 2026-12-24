@@ -114,6 +114,16 @@ class Georgia(State):
             "end_date": "2026-12-13",  # TODO real end date
             "active": True,
         },
+        {
+            # LawSignals OPS-100, read 24 Dec 2026: Constitution III.IV.I, the second Monday
+            # in January; the end is MultiState's.
+            "_scraped_name": "2027-2028 Regular Session",
+            "identifier": "2027_28",
+            "name": "2027-2028 Regular Session",
+            "start_date": "2027-01-11",
+            "end_date": "2027-03-31",
+            "active": True,
+        },
     ]
     ignored_scraped_sessions = [
         # GA's site began reporting a "2026 Special Session" which has no entry

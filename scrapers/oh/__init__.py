@@ -66,6 +66,16 @@ class Ohio(State):
             "end_date": "2026-12-31",
             "active": True,
         },
+        {
+            # LawSignals OPS-100, read 24 Dec 2026: Constitution II.8, the first Monday of
+            # January.
+            "_scraped_name": "137th (2027-2028)",
+            "identifier": "137",
+            "name": "137th Legislature (2027-2028)",
+            "start_date": "2027-01-04",
+            "end_date": "2028-12-31",
+            "active": True,
+        },
     ]
     ignored_scraped_sessions = [
         "130th (2013-2014)",

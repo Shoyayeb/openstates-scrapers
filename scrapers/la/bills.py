@@ -55,6 +55,7 @@ class LABillScraper(Scraper, LXMLMixin):
         "2024s3": "243ES",  # this is a guess, actual session bills list page not up yet
         "2025": "25RS",
         "2026": "26RS",
+        "2027": "27RS",
     }
 
     _start_year = ""

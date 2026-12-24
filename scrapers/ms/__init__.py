@@ -332,14 +332,14 @@ class Mississippi(State):
             "active": True,
         },
         {
-            # LawSignals ETL-55: inactive until its bills appear (ETL-47).
+            # LawSignals ETL-55, active since OPS-100.
             "_scraped_name": "2027 Regular Session",
             "classification": "primary",
             "identifier": "2027",
             "name": "2027 Regular Session",
             "start_date": "2027-01-05",
             "end_date": "2027-05-10",
-            "active": False,
+            "active": True,
         },
     ]
     ignored_scraped_sessions = [

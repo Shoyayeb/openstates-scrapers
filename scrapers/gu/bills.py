@@ -332,6 +332,10 @@ class GUBillScraper(Scraper):
     def scrape_bill(self, url, session, billtype, body, actions):
         bill_id = body.xpath(".//strong")[0].text_content()
         bill_id = self.extract_bill_number(bill_id)
+        # LawSignals OPS-100: the page holds whichever legislature is current, and
+        # the number ends in it (B 100-38), so two active sessions stay apart.
+        if bill_id.split("-")[1] != re.sub(r"\D", "", session):
+            return
         bill_id = f"{self.bill_prefixes[billtype]} {bill_id}"
 
         title = body.xpath(".//a")[1].text_content()
