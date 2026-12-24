@@ -32,6 +32,24 @@ class MAVoteScraper(Scraper):
         # /Journal/House/ redirecting to a 500 /Error page, Senate listing no
         # months, both 2026-12-15). Votes come from the journals only, so a
         # journal outage must not end the run that also carries the bills.
+        # LawSignals OPS-100: the journal pages are not per court, so every vote
+        # on them came out under whichever session was asked for (153 of the
+        # 194th's as the 195th's, 24 Dec 2026). A vote belongs to the court
+        # sitting on its day.
+        starts = sorted(
+            s["start_date"]
+            for s in self.jurisdiction.legislative_sessions
+            if s.get("start_date")
+        )
+        opens = next(
+            s["start_date"]
+            for s in self.jurisdiction.legislative_sessions
+            if s["identifier"] == session
+        )
+        closes = next((d for d in starts if d > opens), "9999")
+        if dt.date.today().isoformat() < opens:
+            raise EmptyScrape
+        SenateJournalDirectory.votes_list = []
         count = 0
         for directory in (
             HouseJournalDirectory(session=session, speaker=speaker),
@@ -39,6 +57,13 @@ class MAVoteScraper(Scraper):
         ):
             try:
                 for vote in directory.do_scrape(scraper=self):
+                    # a page with no usable vote yields an empty dict, saved as nothing
+                    if not isinstance(vote, VoteEvent):
+                        continue
+                    day = vote.start_date
+                    day = (day if isinstance(day, str) else day.isoformat())[:10]
+                    if not opens <= day < closes:
+                        continue
                     count += 1
                     yield vote
             except scrapelib.HTTPError as error:
