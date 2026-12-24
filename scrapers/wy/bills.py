@@ -105,6 +105,21 @@ class WYBillScraper(Scraper, LXMLMixin):
 
         bill.add_title(bill_json["billTitle"])
 
+        # LawSignals OPS-100: the interim committee draft this bill was numbered
+        # from. Open States keeps drafts (27LSO-0022) as bills of their own, so
+        # without the link a reader sees the bill twice. "lsoNumber" is null
+        # in 2027; the bill's own text and fiscal note are headed with it.
+        stamp = re.search(
+            rf"\b{session[2:4]}LSO-\d{{4}}\b",
+            (bill_json.get("lsoNumber") or "")
+            + " "
+            + (bill_json.get("currentBillHTML") or ""),
+        )
+        if stamp and not self.is_special:
+            bill.add_related_bill(
+                stamp.group(0), legislative_session=session, relation_type="replaces"
+            )
+
         source_url = "https://wyoleg.gov/Legislation/{}/{}".format(
             session, bill_json["bill"]
         )
