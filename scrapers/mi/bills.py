@@ -47,6 +47,18 @@ def categorize_action(action: str) -> str:
             return atype
 
 
+def substitute_link(row: lxml.html.HtmlElement):
+    """The substitute's own link in a history row, or None.
+
+    "referral to Committee on <a>Rules</a> with <a>substitute (H-1)</a>" links the
+    committee first; that page (/Committees/CBR) was stored as the bill's text.
+    """
+    for href in row.xpath("td[3]//a/@href"):
+        if "/committees/" not in href.lower():
+            return href
+    return None
+
+
 class MIBillScraper(Scraper):
     headers = {}
     verify = False
@@ -154,8 +166,8 @@ class MIBillScraper(Scraper):
                 action, when, chamber=actor, classification=categorize_action(action)
             )
 
-            if "substitute" in action.lower() and row.xpath("td[3]/a/@href"):
-                version_url = row.xpath("td[3]/a/@href")[0]
+            version_url = substitute_link(row)
+            if "substitute" in action.lower() and version_url:
                 sub = re.search(r"\(.*?\)", action)
 
                 version_name = None

@@ -1,7 +1,9 @@
 import unittest
 from unittest import mock
 
-from mi.bills import MIBillScraper, categorize_action
+import lxml.html
+
+from mi.bills import MIBillScraper, categorize_action, substitute_link
 
 
 SEARCH_RESULTS_WITH_DUPLICATE_BILL = """
@@ -34,6 +36,36 @@ class TestMIBillScraper(unittest.TestCase):
                 "https://legislature.mi.gov/Bills/Bill?ObjectName=2025-HB-4841",
                 "https://legislature.mi.gov/Bills/Bill?ObjectName=2025-HB-4842",
             ],
+        )
+
+
+class TestSubstituteLink(unittest.TestCase):
+    def link(self, cell):
+        row = f"<table><tr><td>4/30/2025</td><td>HJ 41</td><td>{cell}</td></tr></table>"
+        return substitute_link(lxml.html.fromstring(row).xpath("//tr")[0])
+
+    def test_the_committee_is_not_the_substitute(self):
+        # HB 4101 of 2025, 30 April 2025
+        self.assertEqual(
+            self.link(
+                "reported with recommendation for referral to Committee on "
+                "<a href='/Committees/CBR?committeeID=1980'>Rules</a> with "
+                "<a href='/Home/GetObject?objectName=2025-HCVBH-4101-0N495.pdf'>substitute (H-1)</a>"
+            ),
+            "/Home/GetObject?objectName=2025-HCVBH-4101-0N495.pdf",
+        )
+
+    def test_the_usual_row_links_the_substitute_alone(self):
+        self.assertEqual(
+            self.link(
+                "<a href='/Home/GetObject?objectName=2025-HCVBH-4101-0O3310.pdf'>substitute (H-1) adopted</a>"
+            ),
+            "/Home/GetObject?objectName=2025-HCVBH-4101-0O3310.pdf",
+        )
+
+    def test_a_committee_alone_is_no_version(self):
+        self.assertIsNone(
+            self.link("referred to <a href='/Committees/CBR?committeeID=1980'>Rules</a>")
         )
 
 
