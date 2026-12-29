@@ -114,8 +114,14 @@ class OHBillScraper(Scraper):
                 bill.add_version_link(
                     version_name, pdf_link, media_type="application/pdf"
                 )
-                html_link = self.short_base_url + api_bill_version["download_html"]
-                bill.add_version_link(version_name, html_link, media_type="text/html")
+                # LawSignals OPS-100: a new version is listed before its HTML exists.
+                # Without this, one such bill ended the whole state's run
+                # (KeyError, 29 December 2026).
+                if api_bill_version.get("download_html"):
+                    html_link = self.short_base_url + api_bill_version["download_html"]
+                    bill.add_version_link(
+                        version_name, html_link, media_type="text/html"
+                    )
 
                 # we'll use the latest bill_version for source
                 bill.add_source(bill_versions_url)
