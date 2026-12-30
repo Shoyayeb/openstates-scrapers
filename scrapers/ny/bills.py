@@ -4,6 +4,7 @@ import lxml.html
 import pytz
 from collections import defaultdict
 
+from openstates.exceptions import EmptyScrape
 from openstates.scrape import Scraper, Bill, VoteEvent
 
 from .apiclient import OpenLegislationAPIClient
@@ -612,10 +613,20 @@ class NYBillScraper(Scraper):
         self.api_client = OpenLegislationAPIClient(self)
         self.term_start_year = session.split("-")[0]
 
+        own = 0
         for bill in self._generate_bills(session, window):
+            own += str(bill.get("session")) == self.term_start_year
             if bill_no:
                 if bill["basePrintNo"] == bill_no.upper():
                     yield from self._scrape_bill(session, bill)
                     return
             else:
                 yield from self._scrape_bill(session, bill)
+
+        # LawSignals ETL-60: the updates feed is one for every session, so with two
+        # active a window can hold bills of the other alone (30 December 2026: 104
+        # updates, all 2027). That is a quiet session, not a failed run, and it
+        # ended the run before the 2027 bills were imported. A bill of this session
+        # that was seen and not saved still fails.
+        if window and not bill_no and own == 0:
+            raise EmptyScrape
