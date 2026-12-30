@@ -112,7 +112,11 @@ class WABillScraper(Scraper, LXMLMixin):
             try:
                 doc = self.lxmlize(base_url + chamber + " " + bill_type)
             except scrapelib.HTTPError:
-                return
+                # LawSignals ETL-60: a folder exists only once it holds a
+                # document. Before session there are no House Resolutions, and
+                # stopping here left every joint memorial and joint resolution
+                # without its text.
+                continue
             documents = doc.xpath("//a")[1:]
             for document in documents:
                 (link,) = document.xpath("@href")

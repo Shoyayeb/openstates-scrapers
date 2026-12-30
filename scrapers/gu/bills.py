@@ -371,8 +371,23 @@ class GUBillScraper(Scraper):
                         name, "cosponsor", "person", False, chamber="legislature"
                     )
 
+        # LawSignals ETL-60: the first link ("STATUS Bill No. ...", Bill_History)
+        # is a one-page status sheet, and it was stored as the bill's text for
+        # every bill of the 38th. The bill is the link on the title.
         for row in body.xpath(
-            ".//a[contains(@href, '.pdf') and (contains(@href, 'History') or contains(@href, 'Res'))]"
+            ".//a[contains(@href, '.pdf') and contains(@href, 'Bill_History')]"
+        ):
+            s_url = row.xpath("@href")[0]
+            bill.add_document_link(
+                self._link_note(row.text_content(), s_url, "Bill Status"),
+                s_url,
+                media_type="application/pdf",
+                on_duplicate="ignore",
+            )
+
+        for row in body.xpath(
+            ".//a[contains(@href, '.pdf') and not(contains(@href, 'Bill_History'))"
+            " and (contains(@href, 'Bills_Introduced') or contains(@href, 'Res'))]"
         ):
             v_url = row.xpath("@href")[0]
             # THE THIRD CALL SITE, and the one that kept Guam broken after the
@@ -383,7 +398,12 @@ class GUBillScraper(Scraper):
             # Every add_version_link/add_document_link in this file has now
             # been enumerated: 153 and 297 pass constant notes and are safe.
             bill.add_version_link(
-                self._link_note(row.text_content(), v_url),
+                # the link's own words are the whole title of the act
+                "Referred Version"
+                if "Referred Version" in v_url.replace("%20", " ")
+                else "Introduced"
+                if "Bills_Introduced" in v_url
+                else self._link_note(row.text_content(), v_url),
                 v_url,
                 media_type="application/pdf",
                 on_duplicate="ignore",
