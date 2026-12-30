@@ -1,6 +1,24 @@
+import re
 from openstates.scrape import State
 from .bills import OKBillScraper
 from .events import OKEventScraper
+
+
+# OK adds and drops these on old sessions as it likes. "1998 Regular Session"
+# became "1998 Regular Session (WEB)" on 29 December 2026, a name nobody knew,
+# and that ended the whole state's run (LawSignals OPS-100).
+_SUFFIX = re.compile(r"\s*(\((mainsys|prod|web)\)|-\s*web)\s*$", re.I)
+
+
+def known_names(listed, known):
+    """The site's session names, each in the spelling this module knows it by.
+    A session that is new under any spelling comes back as listed."""
+    spelling = {}
+    for name in known:
+        spelling.setdefault(_SUFFIX.sub("", name), name)
+    return [
+        spelling.get(_SUFFIX.sub("", name.strip()), name.strip()) for name in listed
+    ]
 
 
 class Oklahoma(State):
@@ -252,8 +270,8 @@ class Oklahoma(State):
             "//select[@name='cbxSessionId']/option/text()",
             verify=False,
         )
-        # OK Sometimes appends (Mainsys) to their session listings
-        sessions = [
-            s.replace("(Mainsys)", "").replace("(PROD)", "").strip() for s in sessions
-        ]
-        return sessions
+        return known_names(
+            sessions,
+            [s["_scraped_name"] for s in self.legislative_sessions]
+            + self.ignored_scraped_sessions,
+        )
