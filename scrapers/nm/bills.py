@@ -3,7 +3,7 @@ import re
 import csv
 import zipfile
 import subprocess
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import lxml.html
 import lxml.etree
@@ -32,6 +32,41 @@ def session_slug(session):
 def url_session_slug(session):
     specials = {"2025S1": "25s", "2025S2": "25s2"}
     return specials.get(session, session[2:])
+
+
+# "Signed" and "Law Without Signature": the only actions whose own day the
+# database gives beside the day they were typed in.
+SIGNED_ACTIONS = ("7804", "7805", "7808")
+MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+SIGNED_DAY = re.compile(r"^\s*([A-Z][a-z]{2})[a-z]*\.?\s+(\d{1,2})\s*$")
+MAX_ENTRY_DELAY = timedelta(days=60)
+
+
+def action_day(action):
+    """The day of a row of the Actions table.
+
+    EntryDate is when the clerk typed the row in. During the session that is
+    the day itself. A signature is entered a day or more later: 189 of the 237
+    laws of 2025 and 2026 compared on 2026-12-30 were late, by up to 13 days.
+    DateSigned ("Mar. 9", no year) matches the legislature's page.
+
+    A DateSigned that cannot be read, or lies after the entry or long before
+    it, is a slip, and the entry day stands.
+    """
+    entered = datetime.strptime(action["EntryDate"].split()[0], "%m/%d/%y")
+    signed = SIGNED_DAY.match(action.get("DateSigned") or "")
+    if action["ActionCode"] not in SIGNED_ACTIONS or not signed:
+        return entered
+    if signed.group(1) not in MONTHS:
+        return entered
+    month, day = MONTHS.index(signed.group(1)) + 1, int(signed.group(2))
+    # Signed in December, entered in January.
+    year = entered.year - 1 if month > entered.month else entered.year
+    try:
+        signed_on = datetime(year, month, day)
+    except ValueError:
+        return entered
+    return signed_on if entered - MAX_ENTRY_DELAY <= signed_on <= entered else entered
 
 
 class NMBillScraper(Scraper):
@@ -480,10 +515,9 @@ class NMBillScraper(Scraper):
             # first idea was to look at all Days and use the first occurrence's
             # timestamp, but this is sometimes off by quite a bit
             # instead lets just use EntryDate and take radical the position
-            # something hasn't happened until it is observed
-            action_date = datetime.strptime(
-                action["EntryDate"].split()[0], "%m/%d/%y"
-            ).strftime("%Y-%m-%d")
+            # something hasn't happened until it is observed; a signature
+            # carries its own day, see action_day
+            action_date = action_day(action).strftime("%Y-%m-%d")
             if action["LocationCode"]:
                 actor = location_map.get(action["LocationCode"][0], "legislature")
             else:
