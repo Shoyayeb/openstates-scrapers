@@ -108,15 +108,21 @@ class WABillScraper(Scraper, LXMLMixin):
         }
         chamber = {"lower": "House", "upper": "Senate"}[chamber]
 
+        # LawSignals ETL-60: a folder exists only once it holds a document. Before
+        # session there are no House Resolutions, and stopping at that 404 left
+        # every joint memorial and joint resolution without its text. The index
+        # says which exist, so a missing one costs no retries either.
+        try:
+            folders = {
+                a.text_content().strip() for a in self.lxmlize(base_url).xpath("//a")
+            }
+        except scrapelib.HTTPError:
+            return
+
         for bill_type in bill_types:
-            try:
-                doc = self.lxmlize(base_url + chamber + " " + bill_type)
-            except scrapelib.HTTPError:
-                # LawSignals ETL-60: a folder exists only once it holds a
-                # document. Before session there are no House Resolutions, and
-                # stopping here left every joint memorial and joint resolution
-                # without its text.
+            if f"{chamber} {bill_type}" not in folders:
                 continue
+            doc = self.lxmlize(base_url + chamber + " " + bill_type)
             documents = doc.xpath("//a")[1:]
             for document in documents:
                 (link,) = document.xpath("@href")
