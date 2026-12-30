@@ -228,7 +228,9 @@ class NJBillScraper(Scraper, MDBMixin):
         "GS": "Governor's Statement",
     }
 
-    _version_types = ("I", "R", "RS", "ACS", "AS", "SCS", "SS")
+    # AL and PL are the law as signed (LawSignals OPS-100): its final text is read
+    # from versions with these names, which until now only bills_web gave.
+    _version_types = ("I", "R", "RS", "ACS", "AS", "SCS", "SS", "AL", "PL")
 
     def initialize_committees(self, year_abr):
         chamber = {"A": "Assembly", "S": "Senate", "": ""}
